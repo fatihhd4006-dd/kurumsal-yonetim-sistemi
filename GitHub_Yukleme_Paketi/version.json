@@ -1,17 +1,29 @@
 {
   "appName": "Kurumsal Yönetim Sistemi",
-  "version": "1.4.0",
-  "releaseDate": "2026-11-10",
-  "title": "DerPro Estetik & Çoklu Tema Motoru (Sıfır Göz Karmaşası & Üst Düzey Kurumsal Arayüz)",
+  "version": "1.5.1",
+  "releaseDate": "2026-11-12",
+  "title": "Tek Tıkla İndirmesiz Doğrudan Güncelleme & Otomatik Yeniden Başlatma",
   "author": "dgn • systems",
+  "affectedModules": [
+    "ogrenci",
+    "personel",
+    "borc",
+    "genel"
+  ],
+  "ogrenciVersion": "1.5.1",
+  "ogrenciReleaseDate": "2026-11-14",
+  "ogrenciDownloadUrl": "https://raw.githubusercontent.com/fatihhd4006-dd/kurumsal-yonetim-sistemi/main/ogrenci_takip_paneli.html",
+  "ogrenciNotes": [
+    "Canlı Borsa ve serbest piyasa kurları (USD, EUR, GBP, Gram/Çeyrek Altın, BIST 100) gerçek zamanlı güncel piyasa verileri ve dinamik artış/azalış yüzdeleriyle yenilendi.",
+    "Günlük Tahsilat & Kasa Raporu ve isteğe bağlı makbuz yazdırma özellikleri güncellendi."
+  ],
   "notes": [
-    "DerPro referans sistemi incelenerek arayüz tepeden tırnağa profesyonel muhasebe standardına uyarlandı.",
-    "Tüm kaba kutular ve göz yoran çerçeveler kaldırılarak DerPro'nun ferah, sade ve dinamik tasarım dili uygulandı.",
-    "Yeni tipografi: 'Poppins' ana arayüz fontu, 'Playfair Display' / 'Cormorant Garamond' kurumsal başlıklar ve 'tabular-nums' sayısal hizalama.",
-    "5 Özgün DerPro Teması entegre edildi: Açık Zümrüt & Soft Slate, Koyu Sapphire, Gri Charcoal, Bordo Burgundy, Monokai Pro.",
-    "Sol menü footer alanına tek tıkla canlı tema değiştiren hızlı seçici dropdown eklendi.",
-    "Sade ve kompakt KPI kartları, 48px DerPro başlık barı ve nefes alan dinamik veri tabloları."
+    "Zam İşlemleri modülüne Kira Zammı uygulama özelliği eklendi; bina ve mülk sahiplerinin kira artışları zam geçmişi ve kira takip tablosuna entegre edildi.",
+    "Canlı Borsa şeridi ve döviz/altın motoru güncel piyasa verileri, dinamik değişim yüzdeleri ve BIST 100 desteği ile tam senkronize edildi.",
+    "Uygulama içi yerel güncelleme köprüsü eklendi: ZIP indirmeden doğrudan sistem klasörüne yükler ve pencereyi otomatik yeniden açar.",
+    "Veri_Profili ve Otomatik_Yedekler klasörleri her güncellemede %100 korunur.",
+    "Öğrenci Vezne ve Takip modülüne Günlük Tahsilat & Kasa Raporu eklendi."
   ],
   "minAppVersion": "1.0.0",
-  "downloadUrl": ""
+  "downloadUrl": "https://github.com/fatihhd4006-dd/kurumsal-yonetim-sistemi/archive/refs/heads/main.zip"
 }

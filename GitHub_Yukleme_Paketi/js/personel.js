@@ -291,12 +291,12 @@ function renderPersonelAylikTab() {
         }
 
         function renderCompCell(eff, paid, color) {
-            if (eff <= 0) return `<span style="color: #64748b; font-size: 11px;">-</span>`;
-            let indicator = `<div style="font-size: 10px; color: #f87171;">Ödenmedi</div>`;
+            if (eff <= 0) return `<span style="color: var(--text-dim); font-size: 11px;">-</span>`;
+            let indicator = `<div style="font-size: 10px; color: var(--danger);">Ödenmedi</div>`;
             if (paid >= eff) {
-                indicator = `<div style="font-size: 10px; color: #34d399; font-weight: 700;">✓ Ödendi</div>`;
+                indicator = `<div style="font-size: 10px; color: var(--success); font-weight: 700;">✓ Ödendi</div>`;
             } else if (paid > 0) {
-                indicator = `<div style="font-size: 10px; color: #fbbf24;">Kısmi (${formatCurrency(paid)})</div>`;
+                indicator = `<div style="font-size: 10px; color: var(--warning);">Kısmi (${formatCurrency(paid)})</div>`;
             }
             return `<div><strong style="color: ${color};">${formatCurrency(eff)}</strong>${indicator}</div>`;
         }
@@ -307,14 +307,14 @@ function renderPersonelAylikTab() {
                     <strong>${p.name}</strong>
                     <div style="font-size: 10px; color: var(--text-muted);">${p.code}</div>
                 </td>
-                <td>${renderCompCell(curSalary, paidSalary, '#e2e8f0')}</td>
-                <td>${renderCompCell(curS1, paidS1, '#38bdf8')}</td>
-                <td>${renderCompCell(curS2, paidS2, '#a78bfa')}</td>
-                <td>${renderCompCell(curS3, paidS3, '#f472b6')}</td>
-                <td>${renderCompCell(curRent, paidRent, '#fbbf24')}</td>
-                <td><strong style="font-size: 13px;">${formatCurrency(curAccrual)}</strong></td>
-                <td style="color: #34d399; font-weight: 700;">${formatCurrency(curPaid)}</td>
-                <td style="color: ${buAyKalan > 0 ? '#f87171' : '#94a3b8'}; font-weight: 800;">${formatCurrency(buAyKalan)}</td>
+                <td>${renderCompCell(curSalary, paidSalary, 'var(--text-main)')}</td>
+                <td>${renderCompCell(curS1, paidS1, 'var(--sosyal-1)')}</td>
+                <td>${renderCompCell(curS2, paidS2, 'var(--sosyal-2)')}</td>
+                <td>${renderCompCell(curS3, paidS3, 'var(--sosyal-3)')}</td>
+                <td>${renderCompCell(curRent, paidRent, 'var(--accent-gold)')}</td>
+                <td><strong style="font-size: 13px; color: var(--text-main);">${formatCurrency(curAccrual)}</strong></td>
+                <td style="color: var(--success); font-weight: 700;">${formatCurrency(curPaid)}</td>
+                <td style="color: ${buAyKalan > 0 ? 'var(--danger)' : 'var(--text-dim)'}; font-weight: 800;">${formatCurrency(buAyKalan)}</td>
                 <td>${statusBadge}</td>
                 <td style="text-align: right; white-space: nowrap;">
                     <button class="btn btn-primary" style="padding: 4px 10px; font-size: 11px;" onclick="openPersonelPayModal('${p.code}', '', '${currentPeriod}')">
@@ -358,22 +358,22 @@ function renderPersonelKadroTab() {
                     <strong>${p.name}</strong>
                     <div style="font-size: 10px; color: var(--text-muted);">${p.code}</div>
                 </td>
-                <td style="font-weight: 800; color: #e2e8f0;">${formatCurrency(p.salary || 0)}</td>
-                <td style="font-weight: 700; color: #38bdf8;">${formatCurrency(p.sosyal1 || 0)}</td>
-                <td style="font-weight: 700; color: #a78bfa;">${formatCurrency(p.sosyal2 || 0)}</td>
-                <td style="font-weight: 700; color: #f472b6;">${formatCurrency(p.sosyal3 || 0)}</td>
-                <td style="font-weight: 700; color: #fbbf24;">${formatCurrency(p.rent || 0)}</td>
+                <td style="font-weight: 800; color: var(--text-main);">${formatCurrency(p.salary || 0)}</td>
+                <td style="font-weight: 700; color: var(--sosyal-1);">${formatCurrency(p.sosyal1 || 0)}</td>
+                <td style="font-weight: 700; color: var(--sosyal-2);">${formatCurrency(p.sosyal2 || 0)}</td>
+                <td style="font-weight: 700; color: var(--sosyal-3);">${formatCurrency(p.sosyal3 || 0)}</td>
+                <td style="font-weight: 700; color: var(--accent-gold);">${formatCurrency(p.rent || 0)}</td>
                 <td><span class="badge-pill badge-gold">${p.startSalary || p.startRent || '-'}</span></td>
                 <td style="text-align: right;">
                     <div style="display: inline-flex; gap: 5px;">
                         <button class="btn btn-subtle" style="padding: 4px 8px; font-size: 11px;" onclick="openZamModal('${p.code}')" title="Zam Yap">
-                            <i class="fa-solid fa-arrow-trend-up" style="color: #ffd700;"></i> Zam
+                            <i class="fa-solid fa-arrow-trend-up" style="color: var(--accent-gold);"></i> Zam
                         </button>
                         <button class="btn btn-subtle" style="padding: 4px 8px; font-size: 11px;" onclick="openEditPersonelModal(${p.id})" title="Düzenle">
                             <i class="fa-solid fa-pen-to-square"></i>
                         </button>
                         <button class="btn btn-subtle" style="padding: 4px 8px; font-size: 11px;" onclick="deletePersonelPrompt(${p.id})" title="Sil">
-                            <i class="fa-solid fa-trash-can" style="color: #f87171;"></i>
+                            <i class="fa-solid fa-trash-can" style="color: var(--danger);"></i>
                         </button>
                     </div>
                 </td>
@@ -388,24 +388,30 @@ function renderPersonelZamTab() {
     if (!tbody) return;
 
     if (dbPersonelChanges.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding: 25px; color: var(--text-muted);">Henüz uygulanmış bir zam geçmişi bulunmuyor.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding: 25px; color: var(--text-muted);">Henüz uygulanmış bir zam geçmişi bulunmuyor.</td></tr>`;
         return;
     }
 
     tbody.innerHTML = [...dbPersonelChanges].reverse().map(c => {
         const p = dbPersonel.find(item => item.code === c.code);
         const name = p ? p.name : c.code;
+        const isKira = (c.type === 'KİRA');
+        const badgeStyle = isKira
+            ? 'background: var(--accent-gold-light); color: var(--accent-gold); border: 1px solid var(--accent-gold);'
+            : 'background: var(--info-light); color: var(--info); border: 1px solid var(--info-border);';
+        const typeLabel = isKira ? 'Kira Bedeli' : getSocialLabelByType(c.type);
 
         return `
             <tr>
                 <td style="color: var(--text-muted); font-size: 11px;">${c.date || '-'}</td>
                 <td><strong>${name}</strong></td>
+                <td><span class="badge-pill" style="${badgeStyle}; font-weight: 700;">${typeLabel}</span></td>
                 <td><span class="badge-pill badge-info">${c.effectiveMonth}</span></td>
-                <td style="font-weight: 800; color: #ffd700;">${formatCurrency(c.newRate)}</td>
+                <td style="font-weight: 800; color: var(--accent-gold);">${formatCurrency(c.newRate)}</td>
                 <td style="font-size: 11px; color: var(--text-muted);">${c.note || '-'}</td>
                 <td>
                     <button class="btn btn-subtle" style="padding: 3px 8px; font-size: 11px;" onclick="deleteZamPrompt(${c.id})">
-                        <i class="fa-solid fa-trash-can" style="color: #f87171;"></i> İptal
+                        <i class="fa-solid fa-trash-can" style="color: var(--danger);"></i> İptal
                     </button>
                 </td>
             </tr>
@@ -424,17 +430,26 @@ function renderPersonelKiraTab() {
         return;
     }
 
+    const now = new Date();
+    const curPeriod = `${now.getFullYear()}-${(now.getMonth() + 1).toString().padStart(2, '0')}`;
+
     tbody.innerHTML = kiraList.map(p => {
+        const curRent = getEffectiveRate(p.code, 'KİRA', curPeriod) || Number(p.rent) || 0;
         return `
             <tr>
-                <td><strong>${p.name}</strong></td>
-                <td style="font-weight: 800; color: var(--text-main);">${formatCurrency(p.rent)}</td>
+                <td><strong>${p.name}</strong> <span style="font-size: 10.5px; color: var(--text-dim);">(${p.code})</span></td>
+                <td style="font-weight: 800; color: var(--success); font-size: 14px;">${formatCurrency(curRent)}</td>
                 <td><span class="badge-pill badge-info">${p.startRent || '-'}</span></td>
                 <td style="color: var(--text-muted);">${formatCurrency(p.initialDebt || 0)}</td>
                 <td>
-                    <button class="btn btn-primary" style="padding: 4px 10px; font-size: 11px;" onclick="openPersonelPayModal('${p.code}', 'KİRA', '', ${p.rent})">
-                        <i class="fa-solid fa-money-bill-transfer"></i> Kira Öde
-                    </button>
+                    <div style="display: flex; gap: 4px; align-items: center;">
+                        <button class="btn btn-primary" style="padding: 4px 10px; font-size: 11px;" onclick="openPersonelPayModal('${p.code}', 'KİRA', '', ${curRent})">
+                            <i class="fa-solid fa-money-bill-transfer"></i> Kira Öde
+                        </button>
+                        <button class="btn btn-subtle" style="padding: 4px 8px; font-size: 11px; color: var(--accent-gold); border-color: var(--accent-gold);" onclick="openZamModal('${p.code}', 'KİRA')" title="Kira Zammı Uygula">
+                            <i class="fa-solid fa-arrow-trend-up"></i> Kira Zammı
+                        </button>
+                    </div>
                 </td>
             </tr>
         `;
@@ -455,13 +470,13 @@ function renderPersonelOdemelerTab() {
         const p = dbPersonel.find(item => item.code === pay.code);
         const name = p ? p.name : pay.code;
 
-        let badgeStyle = "background: rgba(59, 130, 246, 0.15); color: #60a5fa;";
-        if (pay.type === 'KİRA') badgeStyle = "background: rgba(245, 158, 11, 0.15); color: #fbbf24;";
-        else if (pay.type === 'SOSYAL-1') badgeStyle = "background: rgba(56, 189, 248, 0.15); color: #38bdf8;";
-        else if (pay.type === 'SOSYAL-2') badgeStyle = "background: rgba(167, 139, 250, 0.15); color: #a78bfa;";
-        else if (pay.type === 'SOSYAL-3') badgeStyle = "background: rgba(244, 114, 182, 0.15); color: #f472b6;";
-        else if (pay.type === 'MAAŞ') badgeStyle = "background: rgba(16, 185, 129, 0.15); color: #34d399;";
-        else if (pay.type === 'AVANS') badgeStyle = "background: rgba(249, 115, 22, 0.15); color: #fb923c;";
+        let badgeStyle = "background: var(--info-light); color: var(--info);";
+        if (pay.type === 'KİRA') badgeStyle = "background: var(--warning-light); color: var(--warning);";
+        else if (pay.type === 'SOSYAL-1') badgeStyle = "background: var(--sosyal-1-light); color: var(--sosyal-1);";
+        else if (pay.type === 'SOSYAL-2') badgeStyle = "background: var(--sosyal-2-light); color: var(--sosyal-2);";
+        else if (pay.type === 'SOSYAL-3') badgeStyle = "background: var(--sosyal-3-light); color: var(--sosyal-3);";
+        else if (pay.type === 'MAAŞ') badgeStyle = "background: var(--success-light); color: var(--success);";
+        else if (pay.type === 'AVANS') badgeStyle = "background: var(--accent-gold-light); color: var(--accent-gold);";
 
         return `
             <tr>
@@ -469,7 +484,7 @@ function renderPersonelOdemelerTab() {
                 <td><strong>${name}</strong></td>
                 <td><span class="badge-pill" style="${badgeStyle}; font-weight: 700;">${getSocialLabelByType(pay.type)}</span></td>
                 <td><span class="badge-pill badge-gold">${pay.period}</span></td>
-                <td style="font-weight: 800; color: #f87171; font-size: 13px;">-${formatCurrency(pay.amount)}</td>
+                <td style="font-weight: 800; color: var(--danger); font-size: 13px;">-${formatCurrency(pay.amount)}</td>
                 <td style="font-size: 11px; color: var(--text-muted);">${pay.note || '-'}</td>
                 <td>
                     <div style="display: flex; gap: 4px;">
@@ -477,7 +492,7 @@ function renderPersonelOdemelerTab() {
                             <i class="fa-solid fa-print"></i>
                         </button>
                         <button class="btn btn-subtle" style="padding: 4px 8px; font-size: 11px;" onclick="deletePersonelPaymentPrompt(${pay.id})" title="Sil">
-                            <i class="fa-solid fa-trash-can" style="color: #f87171;"></i>
+                            <i class="fa-solid fa-trash-can" style="color: var(--danger);"></i>
                         </button>
                     </div>
                 </td>
@@ -669,41 +684,41 @@ function updatePayModalSummaryAndFields(preferredType, preferredAmount) {
         if (effSalary > 0) {
             cardsHtml += `
                 <button type="button" class="btn btn-subtle" style="font-size: 11px; padding: 5px 10px; border-color: ${remSalary > 0 ? 'var(--primary)' : 'var(--border-color)'};" onclick="selectPayComponent('MAAŞ', ${remSalary})">
-                    Maaş: <strong style="color: ${remSalary > 0 ? '#f87171' : '#34d399'}; margin-left: 4px;">${formatCurrency(remSalary)}</strong>
+                    Maaş: <strong style="color: ${remSalary > 0 ? 'var(--danger)' : 'var(--success)'}; margin-left: 4px;">${formatCurrency(remSalary)}</strong>
                 </button>
             `;
         }
         if (effS1 > 0) {
             cardsHtml += `
-                <button type="button" class="btn btn-subtle" style="font-size: 11px; padding: 5px 10px; border-color: ${remS1 > 0 ? '#38bdf8' : 'var(--border-color)'};" onclick="selectPayComponent('SOSYAL-1', ${remS1})">
-                    ${labels.sosyal1}: <strong style="color: ${remS1 > 0 ? '#38bdf8' : '#34d399'}; margin-left: 4px;">${formatCurrency(remS1)}</strong>
+                <button type="button" class="btn btn-subtle" style="font-size: 11px; padding: 5px 10px; border-color: ${remS1 > 0 ? 'var(--sosyal-1)' : 'var(--border-color)'};" onclick="selectPayComponent('SOSYAL-1', ${remS1})">
+                    ${labels.sosyal1}: <strong style="color: ${remS1 > 0 ? 'var(--sosyal-1)' : 'var(--success)'}; margin-left: 4px;">${formatCurrency(remS1)}</strong>
                 </button>
             `;
         }
         if (effS2 > 0) {
             cardsHtml += `
-                <button type="button" class="btn btn-subtle" style="font-size: 11px; padding: 5px 10px; border-color: ${remS2 > 0 ? '#a78bfa' : 'var(--border-color)'};" onclick="selectPayComponent('SOSYAL-2', ${remS2})">
-                    ${labels.sosyal2}: <strong style="color: ${remS2 > 0 ? '#a78bfa' : '#34d399'}; margin-left: 4px;">${formatCurrency(remS2)}</strong>
+                <button type="button" class="btn btn-subtle" style="font-size: 11px; padding: 5px 10px; border-color: ${remS2 > 0 ? 'var(--sosyal-2)' : 'var(--border-color)'};" onclick="selectPayComponent('SOSYAL-2', ${remS2})">
+                    ${labels.sosyal2}: <strong style="color: ${remS2 > 0 ? 'var(--sosyal-2)' : 'var(--success)'}; margin-left: 4px;">${formatCurrency(remS2)}</strong>
                 </button>
             `;
         }
         if (effS3 > 0) {
             cardsHtml += `
-                <button type="button" class="btn btn-subtle" style="font-size: 11px; padding: 5px 10px; border-color: ${remS3 > 0 ? '#f472b6' : 'var(--border-color)'};" onclick="selectPayComponent('SOSYAL-3', ${remS3})">
-                    ${labels.sosyal3}: <strong style="color: ${remS3 > 0 ? '#f472b6' : '#34d399'}; margin-left: 4px;">${formatCurrency(remS3)}</strong>
+                <button type="button" class="btn btn-subtle" style="font-size: 11px; padding: 5px 10px; border-color: ${remS3 > 0 ? 'var(--sosyal-3)' : 'var(--border-color)'};" onclick="selectPayComponent('SOSYAL-3', ${remS3})">
+                    ${labels.sosyal3}: <strong style="color: ${remS3 > 0 ? 'var(--sosyal-3)' : 'var(--success)'}; margin-left: 4px;">${formatCurrency(remS3)}</strong>
                 </button>
             `;
         }
         if (effRent > 0) {
             cardsHtml += `
-                <button type="button" class="btn btn-subtle" style="font-size: 11px; padding: 5px 10px; border-color: ${remRent > 0 ? '#fbbf24' : 'var(--border-color)'};" onclick="selectPayComponent('KİRA', ${remRent})">
-                    Kira: <strong style="color: ${remRent > 0 ? '#fbbf24' : '#34d399'}; margin-left: 4px;">${formatCurrency(remRent)}</strong>
+                <button type="button" class="btn btn-subtle" style="font-size: 11px; padding: 5px 10px; border-color: ${remRent > 0 ? 'var(--accent-gold)' : 'var(--border-color)'};" onclick="selectPayComponent('KİRA', ${remRent})">
+                    Kira: <strong style="color: ${remRent > 0 ? 'var(--accent-gold)' : 'var(--success)'}; margin-left: 4px;">${formatCurrency(remRent)}</strong>
                 </button>
             `;
         }
         cardsHtml += `
-            <button type="button" class="btn btn-subtle" style="font-size: 11px; padding: 5px 10px; background: rgba(56, 189, 248, 0.1); border-color: var(--primary);" onclick="selectPayComponent('TOPLU', ${totalRem})">
-                Tüm Kalan: <strong style="color: #ffd700; margin-left: 4px;">${formatCurrency(totalRem)}</strong>
+            <button type="button" class="btn btn-subtle" style="font-size: 11px; padding: 5px 10px; background: var(--info-light); border-color: var(--primary);" onclick="selectPayComponent('TOPLU', ${totalRem})">
+                Tüm Kalan: <strong style="color: var(--primary); margin-left: 4px;">${formatCurrency(totalRem)}</strong>
             </button>
         </div>`;
         summaryEl.innerHTML = cardsHtml;
@@ -979,29 +994,42 @@ function printPersonelDekont(payId) {
     }
 }
 
-// ZAM MODALI
+// ZAM MODALI (MAAŞ / KİRA / SOSYAL HAK)
 function openZamModal(code, defaultType) {
     updateSocialLabelsInUI();
 
-    const salaryStaff = dbPersonel.filter(item => (Number(item.salary) > 0 || Number(item.sosyal1) > 0 || Number(item.sosyal2) > 0 || Number(item.sosyal3) > 0 || !item.rent || item.salary > 0));
-    if (salaryStaff.length === 0) {
-        showToast("Sistemde kayıtlı personel bulunmuyor.", "error");
+    const isKiraDefault = (defaultType === 'KİRA');
+    const eligibleStaff = dbPersonel.filter(item => {
+        if (isKiraDefault) return Number(item.rent) > 0;
+        return (Number(item.salary) > 0 || Number(item.rent) > 0 || Number(item.sosyal1) > 0 || Number(item.sosyal2) > 0 || Number(item.sosyal3) > 0);
+    });
+
+    if (eligibleStaff.length === 0) {
+        showToast(isKiraDefault ? "Sistemde tanımlı kira / mülk kaydı bulunmuyor." : "Sistemde kayıtlı personel veya mülk kaydı bulunmuyor.", "error");
         return;
     }
 
     const selectEl = document.getElementById("zamPersonelSelect");
     if (selectEl) {
-        selectEl.innerHTML = salaryStaff.map(p => `
-            <option value="${p.code}" ${code === p.code ? 'selected' : ''}>${p.name} (Sicil: ${p.code})</option>
-        `).join("");
+        selectEl.innerHTML = eligibleStaff.map(p => {
+            let roleTag = "Personel";
+            if (Number(p.rent) > 0 && (!p.salary || Number(p.salary) === 0)) roleTag = "Mülk Sahibi";
+            else if (Number(p.rent) > 0 && Number(p.salary) > 0) roleTag = "Personel & Mülk";
+            return `<option value="${p.code}" ${code === p.code ? 'selected' : ''}>${p.name} (${roleTag} - ${p.code})</option>`;
+        }).join("");
     }
 
     const targetTypeSelect = document.getElementById("zamTargetType");
     if (targetTypeSelect) {
-        targetTypeSelect.value = defaultType || "MAAŞ";
+        targetTypeSelect.value = defaultType || (code && dbPersonel.find(x => x.code === code && Number(x.rent) > 0 && !x.salary) ? "KİRA" : "MAAŞ");
     }
 
-    const targetCode = code || (selectEl ? selectEl.value : salaryStaff[0].code);
+    const titleEl = document.getElementById("modalZamTitle");
+    if (titleEl) {
+        titleEl.innerHTML = `<i class="fa-solid fa-arrow-trend-up"></i> ${defaultType === 'KİRA' ? 'Kira Zammı Uygula' : 'Maaş / Kira / Sosyal Hak Zammı Uygula'}`;
+    }
+
+    const targetCode = code || (selectEl ? selectEl.value : eligibleStaff[0].code);
     if (selectEl) selectEl.value = targetCode;
 
     onZamPersonelChange(targetCode);
@@ -1011,7 +1039,7 @@ function openZamModal(code, defaultType) {
     const curYear = now.getFullYear();
     const curM = (now.getMonth() + 1).toString().padStart(2, '0');
     document.getElementById("zamEffectiveMonth").value = `${curYear}-${curM}`;
-    document.getElementById("zamNote").value = "Dönemsel artış";
+    document.getElementById("zamNote").value = defaultType === 'KİRA' ? "Dönemsel kira artışı" : "Dönemsel artış";
 
     openModal("modalZam");
 }
@@ -1020,13 +1048,27 @@ function onZamPersonelChange(code) {
     const p = dbPersonel.find(item => item.code === code);
     if (!p) return;
 
-    const targetType = document.getElementById("zamTargetType")?.value || "MAAŞ";
+    let targetType = document.getElementById("zamTargetType")?.value || "MAAŞ";
+
+    // Eğer mülk sahibiyse ve maaşı yoksa otomatik KİRA seç
+    if (Number(p.rent) > 0 && (!p.salary || Number(p.salary) === 0) && (!p.sosyal1 && !p.sosyal2 && !p.sosyal3)) {
+        const targetTypeSelect = document.getElementById("zamTargetType");
+        if (targetTypeSelect && targetType !== 'KİRA') {
+            targetTypeSelect.value = 'KİRA';
+            targetType = 'KİRA';
+        }
+    }
+
     const nowPeriod = getPeriodStr(new Date().getFullYear(), new Date().getMonth() + 1);
-    const currentRate = getEffectiveRate(p.code, targetType, nowPeriod);
+    let currentRate = getEffectiveRate(p.code, targetType, nowPeriod);
+    if (!currentRate && targetType === 'KİRA') {
+        currentRate = Number(p.rent) || 0;
+    }
 
     const disp = document.getElementById("zamCurrentSalaryDisplay");
     if (disp) {
-        disp.innerHTML = `Mevcut ${getSocialLabelByType(targetType)} Tutarı: <strong style="color: var(--primary);">${formatCurrency(currentRate)}</strong>`;
+        const labelName = (targetType === 'KİRA') ? 'Kira Bedeli' : getSocialLabelByType(targetType);
+        disp.innerHTML = `Mevcut ${labelName}: <strong style="color: var(--primary); font-size: 13px;">${formatCurrency(currentRate)}</strong>`;
     }
 
     setCurrencyValue("zamNewRate", currentRate);
@@ -1048,7 +1090,7 @@ function submitZamForm(e) {
     const note = document.getElementById("zamNote").value.trim();
 
     if (!code) {
-        showToast("Lütfen bir personel seçiniz", "error");
+        showToast("Lütfen bir personel / mülk seçiniz", "error");
         return;
     }
 
@@ -1066,6 +1108,8 @@ function submitZamForm(e) {
     const pName = p ? p.name : code;
 
     const newId = (dbPersonelChanges.reduce((max, item) => Math.max(max, item.id), 0) || 0) + 1;
+    const labelName = (targetType === 'KİRA') ? 'Kira Bedeli' : getSocialLabelByType(targetType);
+
     dbPersonelChanges.push({
         id: newId,
         date: new Date().toISOString().slice(0, 10),
@@ -1073,7 +1117,7 @@ function submitZamForm(e) {
         type: targetType,
         effectiveMonth,
         newRate,
-        note: note || `${getSocialLabelByType(targetType)} artışı`
+        note: note || `${labelName} artışı`
     });
 
     savePersonelDb();
@@ -1081,7 +1125,8 @@ function submitZamForm(e) {
     renderPersonelZamTab();
     renderPersonelAylikTab();
     renderPersonelKadroTab();
-    showToast(`${pName} için ${effectiveMonth} döneminden itibaren yeni ${getSocialLabelByType(targetType)} ${formatCurrency(newRate)} olarak güncellendi!`);
+    renderPersonelKiraTab();
+    showToast(`${pName} için ${effectiveMonth} döneminden itibaren yeni ${labelName} ${formatCurrency(newRate)} olarak güncellendi!`);
 }
 
 function deleteZamPrompt(id) {
@@ -1091,6 +1136,7 @@ function deleteZamPrompt(id) {
         renderPersonelZamTab();
         renderPersonelAylikTab();
         renderPersonelKadroTab();
+        renderPersonelKiraTab();
         showToast("Zam kaydı iptal edildi");
     }
 }
