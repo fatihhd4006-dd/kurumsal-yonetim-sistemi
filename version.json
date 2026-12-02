@@ -1,7 +1,7 @@
 {
   "appName": "Kurumsal Yönetim Sistemi",
-  "version": "1.5.1",
-  "releaseDate": "2026-11-12",
+  "version": "1.5.3",
+  "releaseDate": "2026-12-02",
   "title": "Tek Tıkla İndirmesiz Doğrudan Güncelleme & Otomatik Yeniden Başlatma",
   "author": "dgn • systems",
   "affectedModules": [
@@ -10,19 +10,19 @@
     "borc",
     "genel"
   ],
-  "ogrenciVersion": "1.5.1",
-  "ogrenciReleaseDate": "2026-11-14",
+  "ogrenciVersion": "1.5.3",
+  "ogrenciReleaseDate": "2026-12-02",
   "ogrenciDownloadUrl": "https://raw.githubusercontent.com/fatihhd4006-dd/kurumsal-yonetim-sistemi/main/ogrenci_takip_paneli.html",
   "ogrenciNotes": [
-    "Canlı Borsa ve serbest piyasa kurları (USD, EUR, GBP, Gram/Çeyrek Altın, BIST 100) gerçek zamanlı güncel piyasa verileri ve dinamik artış/azalış yüzdeleriyle yenilendi.",
-    "Günlük Tahsilat & Kasa Raporu ve isteğe bağlı makbuz yazdırma özellikleri güncellendi."
+    "Canlı Borsa ve serbest piyasa kurları (USD, EUR, GBP, Gram/Çeyrek Altın, BIST 100) güncel piyasa verileri ve dinamik değişim oranlarıyla yenilendi.",
+    "Günlük Tahsilat & Kasa Raporu sekme karmaşası kaldırılarak Vezne & Tahsilat içine doğrudan Günlük Rapor tuşu eklendi."
   ],
   "notes": [
-    "Zam İşlemleri modülüne Kira Zammı uygulama özelliği eklendi; bina ve mülk sahiplerinin kira artışları zam geçmişi ve kira takip tablosuna entegre edildi.",
-    "Canlı Borsa şeridi ve döviz/altın motoru güncel piyasa verileri, dinamik değişim yüzdeleri ve BIST 100 desteği ile tam senkronize edildi.",
-    "Uygulama içi yerel güncelleme köprüsü eklendi: ZIP indirmeden doğrudan sistem klasörüne yükler ve pencereyi otomatik yeniden açar.",
-    "Veri_Profili ve Otomatik_Yedekler klasörleri her güncellemede %100 korunur.",
-    "Öğrenci Vezne ve Takip modülüne Günlük Tahsilat & Kasa Raporu eklendi."
+    "Maaş, Sosyal Haklar, Kira ve Zam tabloları tüm temalara (Açık/Koyu/Gri/Bordo/Monokai) tam uyumlu yüksek kontrastlı renklere geçirildi.",
+    "Zam İşlemleri modülüne Kira Zammı uygulama özelliği ve Kira Takibi ekranına hızlı zam butonları eklendi.",
+    "Canlı Borsa şeridi ve döviz/altın motoru güncel serbest piyasa verileri ve BIST 100 ile yenilendi.",
+    "Günlük Tahsilat & Kasa Raporu Vezne & Tahsilat ekranının içine tek tuşla açılacak şekilde entegre edildi.",
+    "Arka plan veri tarama ve kurtarma aracı (Kurum_Veri_Kurtarma.bat) pakete eklendi; Veri_Profili ve Otomatik_Yedekler %100 korunur."
   ],
   "minAppVersion": "1.0.0",
   "downloadUrl": "https://github.com/fatihhd4006-dd/kurumsal-yonetim-sistemi/archive/refs/heads/main.zip"
