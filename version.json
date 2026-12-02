@@ -1,6 +1,6 @@
 {
   "appName": "Kurumsal Yönetim Sistemi",
-  "version": "1.5.3",
+  "version": "1.5.6",
   "releaseDate": "2026-12-02",
   "title": "Tek Tıkla İndirmesiz Doğrudan Güncelleme & Otomatik Yeniden Başlatma",
   "author": "dgn • systems",
@@ -10,7 +10,7 @@
     "borc",
     "genel"
   ],
-  "ogrenciVersion": "1.5.3",
+  "ogrenciVersion": "1.5.6",
   "ogrenciReleaseDate": "2026-12-02",
   "ogrenciDownloadUrl": "https://raw.githubusercontent.com/fatihhd4006-dd/kurumsal-yonetim-sistemi/main/ogrenci_takip_paneli.html",
   "ogrenciNotes": [

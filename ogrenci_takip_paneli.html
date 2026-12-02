@@ -2800,6 +2800,73 @@ input[type="number"] {
 /* ==========================================================================
    CANLI PİYASA & BORSA KAYAN EKRANI (GLOBAL BORSA TICKER MARQUEE)
    ========================================================================== */
+.top-update-banner {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 18px;
+    background: linear-gradient(90deg, #991b1b 0%, #dc2626 55%, #b91c1c 100%);
+    color: #ffffff;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.22);
+    box-shadow: 0 3px 12px rgba(220, 38, 38, 0.32);
+    z-index: 15;
+    position: relative;
+    flex-wrap: wrap;
+}
+.top-update-banner-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+}
+.top-update-pulse-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.35);
+    animation: livePulse 1.4s infinite ease-in-out;
+    flex-shrink: 0;
+}
+.top-update-banner-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.btn-top-update-now {
+    background: #ffffff;
+    color: #b91c1c;
+    border: none;
+    border-radius: 6px;
+    padding: 5px 13px;
+    font-size: 11.5px;
+    font-weight: 800;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+}
+.btn-top-update-now:hover {
+    background: #fef2f2;
+}
+.btn-top-update-close {
+    background: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 6px;
+    width: 24px;
+    height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 13px;
+    line-height: 1;
+}
+
 .global-borsa-ticker-bar {
     display: flex;
     align-items: center;
@@ -3186,7 +3253,7 @@ input[type="number"] {
                         <div class="login-secure-label" id="authLoginSubGreeting">Yetkili Oturumu &bull; Sistem Hazır</div>
                         <div class="login-free-badge">
                             <span class="live-dot-green"></span>
-                            <span>v1.5.3 &bull; Çevrimdışı Kasa</span>
+                            <span>v1.5.6 &bull; Çevrimdışı Kasa</span>
                         </div>
                     </div>
 
@@ -3245,7 +3312,7 @@ input[type="number"] {
 
         <!-- Kurumsal Hallmark / Signature -->
         <div class="login-bottom-signature">
-            DGN EXECUTIVE ARCHITECTURE &bull; v1.5.3 &bull; ÖĞRENCİ TAKİP PORTALI
+            DGN EXECUTIVE ARCHITECTURE &bull; v1.5.6 &bull; ÖĞRENCİ TAKİP PORTALI
         </div>
 
     </div>
@@ -3327,7 +3394,7 @@ input[type="number"] {
                         <button class="nav-sub-item" data-tab="ayarlar" onclick="switchAppTab('ayarlar')" title="Kurum &amp; Ayarlar" style="width: 100%;">
                             <i class="fa-solid fa-gear"></i>
                             <span style="font-weight: 600;">Kurum &amp; Ayarlar</span>
-                            <span class="nav-badge" id="badgeUpdateAvailable" style="display: none; background: var(--primary); color: #fff; margin-left: auto; font-size: 10px;">Yeni</span>
+                            <span class="nav-badge" id="badgeUpdateAvailable" style="display: none; background: #dc2626; color: #fff; margin-left: auto; font-size: 10px; font-weight: 800;">Yeni</span>
                         </button>
                     </div>
                 </div>
@@ -3459,6 +3526,21 @@ input[type="number"] {
                     </button>
                 </div>
             </header>
+
+            <!-- ÜST KIRMIZI GÜNCELLEME BİLDİRİMİ (YENİ SÜRÜM VARSA OTOMATİK GÖRÜNÜR) -->
+            <div class="top-update-banner" id="topUpdateAlertBanner" role="alert">
+                <div class="top-update-banner-left">
+                    <span class="top-update-pulse-dot"></span>
+                    <i class="fa-solid fa-circle-exclamation" style="font-size: 15px;"></i>
+                    <span id="topUpdateBannerText">Yeni Öğrenci Modülü güncellemesi hazır!</span>
+                </div>
+                <div class="top-update-banner-actions">
+                    <button type="button" class="btn-top-update-now" onclick="openAvailableOgrenciUpdateModal()">
+                        <i class="fa-solid fa-cloud-arrow-down"></i> Hemen Güncelle
+                    </button>
+                    <button type="button" class="btn-top-update-close" onclick="dismissTopUpdateBanner()" title="Bildirimi Gizle">&times;</button>
+                </div>
+            </div>
 
             <!-- CANLI PİYASA & BORSA KAYAN EKRANI (GLOBAL STOCK & FX TICKER) -->
             <div class="global-borsa-ticker-bar" id="globalBorsaTickerBar">
@@ -4290,12 +4372,12 @@ input[type="number"] {
                                     <i class="fa-solid fa-arrows-rotate" style="color: #3b82f6;"></i>
                                     <span>Öğrenci Güncelleme Merkezi</span>
                                 </div>
-                                <span class="badge-pill badge-primary" id="badgeAppVersion" style="font-size: 11px; padding: 4px 10px;">Sürüm v1.5.3</span>
+                                <span class="badge-pill badge-primary" id="badgeAppVersion" style="font-size: 11px; padding: 4px 10px;">Sürüm v1.5.6</span>
                             </div>
 
                             <div style="margin-bottom: 14px;">
                                 <div style="font-size: 13.5px; font-weight: 700; color: var(--text-main); margin-bottom: 4px;" id="lblCurrentVersionText">
-                                    Mevcut Sürüm: v1.5.3 (02.12.2026)
+                                    Mevcut Sürüm: v1.5.6 (02.12.2026)
                                 </div>
                                 <p style="font-size: 12px; color: var(--text-muted); line-height: 1.5; margin: 0 0 8px 0;">
                                     GitHub üzerinden <strong>yalnızca Öğrenci modülünü ilgilendiren</strong> güncellemeleri takip eder. Personel, alacak veya borç değişiklikleri bu paneli gereksiz yere etkilemez; tüm öğrenci verileriniz korunur.
@@ -4935,7 +5017,7 @@ input[type="number"] {
                         Öğrenci Modülünüz En Güncel Sürümde!
                     </div>
                     <div id="modalUpToDateDesc" style="font-size: 12px; color: var(--text-muted); line-height: 1.5; margin-bottom: 16px;">
-                        Kullandığınız <strong id="modalUpToDateVersion">v1.5.3</strong> sürümü tüm güncel öğrenci özelliklerine sahiptir.
+                        Kullandığınız <strong id="modalUpToDateVersion">v1.5.6</strong> sürümü tüm güncel öğrenci özelliklerine sahiptir.
                     </div>
                     <div style="display: flex; gap: 8px; justify-content: center;">
                         <button type="button" class="btn btn-primary" onclick="closeModal('modalSystemUpdate')" style="min-width: 110px;">
@@ -9488,10 +9570,10 @@ function exportGunlukRaporExcel() {
 
 
 // ============================================================================
-// ÖĞRENCİ MODÜLÜ FİLTRELİ GİTHUB GÜNCELLEME MOTORU (v1.5.3)
+// ÖĞRENCİ MODÜLÜ FİLTRELİ GİTHUB GÜNCELLEME MOTORU (v1.5.6)
 // Yalnızca Öğrenci Modülünü İlgilendiren Güncellemeleri Takip Eder
 // ============================================================================
-const APP_CURRENT_VERSION = "1.5.3";
+const APP_CURRENT_VERSION = "1.5.6";
 const APP_VERSION_DATE = "02.12.2026";
 const OGR_GITHUB_MANIFEST_URL = "https://raw.githubusercontent.com/fatihhd4006-dd/kurumsal-yonetim-sistemi/main/version.json";
 const OGR_GITHUB_HTML_URL = "https://raw.githubusercontent.com/fatihhd4006-dd/kurumsal-yonetim-sistemi/main/ogrenci_takip_paneli.html";
@@ -9543,12 +9625,35 @@ function extractRemoteOgrenciUpdate(remote) {
 
 function setSidebarUpdateBadge(visible, verText = "") {
     const badge = document.getElementById("badgeUpdateAvailable");
-    if (!badge) return;
-    if (visible && verText) {
-        badge.style.display = "inline-flex";
-        badge.innerText = "v" + verText;
-    } else {
-        badge.style.display = "none";
+    if (badge) {
+        if (visible && verText) {
+            badge.style.display = "inline-flex";
+            badge.innerText = "v" + verText;
+        } else {
+            badge.style.display = "none";
+        }
+    }
+
+    const topBanner = document.getElementById("topUpdateAlertBanner");
+    const topText = document.getElementById("topUpdateBannerText");
+    if (topBanner) {
+        const dismissedVer = sessionStorage.getItem("ogr_dismissed_update_banner");
+        if (visible && verText && dismissedVer !== String(verText)) {
+            if (topText) {
+                topText.innerHTML = `<strong>YENİ ÖĞRENCİ GÜNCELLEMESİ HAZIR (v${verText})</strong> &bull; Öğrenci verileriniz korunarak güncellenebilir.`;
+            }
+            topBanner.style.display = "flex";
+        } else {
+            topBanner.style.display = "none";
+        }
+    }
+}
+
+function dismissTopUpdateBanner() {
+    const topBanner = document.getElementById("topUpdateAlertBanner");
+    if (topBanner) topBanner.style.display = "none";
+    if (latestOgrenciUpdateInfo && latestOgrenciUpdateInfo.version) {
+        sessionStorage.setItem("ogr_dismissed_update_banner", String(latestOgrenciUpdateInfo.version));
     }
 }
 

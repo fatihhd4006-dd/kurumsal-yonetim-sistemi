@@ -6,11 +6,14 @@ cd /d "%~dp0"
 set "BASE_DIR=%~dp0"
 if "%BASE_DIR:~-1%"=="\" set "BASE_DIR=%BASE_DIR:~0,-1%"
 
-set "HTML_PATH=%~dp0index.html"
+set "HTML_PATH=%~dp0Sistem\index.html"
+if not exist "%HTML_PATH%" set "HTML_PATH=%~dp0index.html"
 set "DATA_PROFILE=%~dp0Veri_Profili"
 set "BACKUP_DIR=%~dp0Otomatik_Yedekler"
-set "UPDATER_PS1=%~dp0kaynak_kodlar\AutoUpdate.ps1"
-set "BRIDGE_PS1=%~dp0kaynak_kodlar\LocalUpdateBridge.ps1"
+set "UPDATER_PS1=%~dp0Sistem\kaynak_kodlar\AutoUpdate.ps1"
+if not exist "%UPDATER_PS1%" set "UPDATER_PS1=%~dp0kaynak_kodlar\AutoUpdate.ps1"
+set "BRIDGE_PS1=%~dp0Sistem\kaynak_kodlar\LocalUpdateBridge.ps1"
+if not exist "%BRIDGE_PS1%" set "BRIDGE_PS1=%~dp0kaynak_kodlar\LocalUpdateBridge.ps1"
 
 if not exist "%DATA_PROFILE%" (
     mkdir "%DATA_PROFILE%" >nul 2>&1
