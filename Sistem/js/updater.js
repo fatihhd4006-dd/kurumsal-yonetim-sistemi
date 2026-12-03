@@ -3,9 +3,9 @@
 // Canlı GitHub Manifest Denetimi • Doğrudan Klasör Kurulumu & Otomatik Yeniden Açılış
 // ============================================================================
 
-const APP_CURRENT_VERSION = "1.5.6";
-const APP_VERSION_DATE = "02.12.2026";
-const APP_VERSION_TITLE = "v1.5.6 (Tek Tıkla İndirmesiz Doğrudan Güncelleme & Otomatik Yeniden Başlatma)";
+const APP_CURRENT_VERSION = "1.5.9";
+const APP_VERSION_DATE = "03.12.2026";
+const APP_VERSION_TITLE = "v1.5.9 (Tek Tıkla İndirmesiz Doğrudan Güncelleme & Otomatik Yeniden Başlatma)";
 
 const GITHUB_OWNER = "fatihhd4006-dd";
 const GITHUB_REPO = "kurumsal-yonetim-sistemi";
@@ -15,8 +15,8 @@ const GITHUB_ZIP_FALLBACK_URL = `https://github.com/${GITHUB_OWNER}/${GITHUB_REP
 
 // Varsayılan Yerel Manifest Bilgileri
 const APP_DEFAULT_MANIFEST = {
-    version: "1.5.6",
-    releaseDate: "2026-12-02",
+    version: "1.5.9",
+    releaseDate: "2026-12-03",
     title: "Tek Tıkla İndirmesiz Doğrudan Güncelleme & Otomatik Yeniden Başlatma",
     notes: [
         "Uygulama içi yerel güncelleme köprüsü eklendi: ZIP indirmeden doğrudan klasöre kurup otomatik yeniden açar",
@@ -468,36 +468,16 @@ function startFallbackZipUpdate(targetVer, downloadUrl) {
     const doneActions = document.getElementById("updateInstallDoneActions");
     if (doneActions) doneActions.style.display = "none";
 
-    if (titleEl) titleEl.innerText = `v${targetVer} Güncellemesi Hazırlanıyor...`;
-    if (fillEl) fillEl.style.width = "15%";
-    if (percentEl) percentEl.innerText = "15%";
+    if (titleEl) titleEl.innerText = `v${targetVer} Arka Plan Yedekleme Tamamlandı`;
+    if (fillEl) fillEl.style.width = "100%";
+    if (percentEl) percentEl.innerText = "100%";
+    if (stepNameEl) stepNameEl.innerText = "Hazır";
+    createAutoUpdateBackupSnapshot();
 
-    setTimeout(() => {
-        if (fillEl) fillEl.style.width = "40%";
-        if (percentEl) percentEl.innerText = "40%";
-        if (stepNameEl) stepNameEl.innerText = "Güvenlik Yedeği";
-        if (stageEl) stageEl.innerText = "1/3: Yerel veritabanı anlık yedeği kaydediliyor...";
-        createAutoUpdateBackupSnapshot();
-    }, 300);
-
-    setTimeout(() => {
-        if (fillEl) fillEl.style.width = "75%";
-        if (percentEl) percentEl.innerText = "75%";
-        if (stepNameEl) stepNameEl.innerText = "Paket İndirme";
-        if (stageEl) stageEl.innerText = `2/3: v${targetVer} güncelleme paketi indiriliyor...`;
-        triggerPackageDownload(downloadUrl);
-    }, 900);
-
-    setTimeout(() => {
-        if (fillEl) fillEl.style.width = "100%";
-        if (percentEl) percentEl.innerText = "100%";
-        if (stepNameEl) stepNameEl.innerText = "Hazır";
-        if (titleEl) titleEl.innerText = `v${targetVer} Güncelleme Paketi İndirildi!`;
-        if (stageEl) {
-            stageEl.innerHTML = `Verileriniz yedeklendi ve paket indirildi. Otomatik kurulum için programı kapatıp <strong>Sistemi_Baslat.bat</strong> dosyasını açın (bundan sonra güncellemeler ZIP indirmeden otomatik kurulur).`;
-        }
-        if (doneActions) doneActions.style.display = "flex";
-    }, 1600);
+    if (stageEl) {
+        stageEl.innerHTML = `Otomatik görünmez kurulum için pencereyi kapatıp <strong>Sistemi_Baslat.bat</strong> üzerinden açmanız yeterlidir (hiçbir ZIP indirmeden kendisi kurar). İsterseniz <a href="${downloadUrl}" download="kurumsal-yonetim-sistemi-main.zip" style="color: var(--primary); font-weight: 700; text-decoration: underline;">manuel paket indirmek için buraya tıklayabilirsiniz</a>.`;
+    }
+    if (doneActions) doneActions.style.display = "flex";
 }
 
 function createAutoUpdateBackupSnapshot() {

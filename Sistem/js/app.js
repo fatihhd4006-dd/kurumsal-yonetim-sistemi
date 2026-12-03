@@ -453,6 +453,9 @@ function handleLogout() {
     if (confirm("Güvenli çıkış yapmak ve oturumunuzu sonlandırmak istediğinize emin misiniz?")) {
         try {
             createAutoBackupSnapshot("Güvenli Çıkış Yedeği");
+            if (typeof flushSmartDiskBackupOnExit === "function") {
+                flushSmartDiskBackupOnExit("Güvenli Çıkış Yedeği");
+            }
         } catch(e) {
             console.error(e);
         }
@@ -460,7 +463,7 @@ function handleLogout() {
         const loginInput = document.getElementById("loginPassOnly");
         if (loginInput) loginInput.value = "";
         checkAuth();
-        showToast("Güvenli çıkış yapıldı ve otomatik sistem yedeği alındı.");
+        showToast("Güvenli çıkış yapıldı ve değişiklik varsa Otomatik_Yedekler'e kaydedildi.");
     }
 }
 
@@ -754,6 +757,7 @@ function loadSettingsTab() {
     }
 
     renderAutoBackupHistoryList();
+    if (typeof loadDiskBackupFilesUI === 'function') loadDiskBackupFilesUI();
     loadSavedTheme();
     updateBrandDisplay();
     updateOkulNameLabels();
@@ -2174,6 +2178,233 @@ function downloadAutoBackupSnapshot(snapId) {
     a.remove();
 }
 
+// ============================================================================
+// 12. HAREKET BAZLI OTOMATİK DİSK YEDEKLEME (Otomatik_Yedekler\Yedek_TARİH_SAAT.json)
+// Hareket/değişiklik yoksa yedek yazmaz; değişiklik olduysa saat & tarihli kaydeder.
+// ============================================================================
+const CORE_BACKUP_KEYS = [
+    'portal_kurum',
+    'portal_master_pwd',
+    'portal_user_initialized',
+    'alacak_db',
+    'okul_v25_db',
+    'app_personnel',
+    'app_changes',
+    'app_payments',
+    'app_social_labels',
+    'app_borclar',
+    'app_borc_odemeler'
+];
+
+let _kysSessionBaselineHash = "";
+let _kysCoreMutationSeen = false;
+let _kysSmartBackupTimer = null;
+
+function computeCoreDataHash() {
+    let rawConcat = "";
+    CORE_BACKUP_KEYS.forEach(k => {
+        const val = localStorage.getItem(k);
+        rawConcat += k + "=" + (val === null ? "<NULL>" : val) + "|";
+    });
+    let h1 = 0x811c9dc5;
+    let h2 = 0x9e3779b9;
+    for (let i = 0; i < rawConcat.length; i++) {
+        const c = rawConcat.charCodeAt(i);
+        h1 ^= c;
+        h1 = Math.imul(h1, 0x01000193);
+        h2 ^= (c + i);
+        h2 = Math.imul(h2, 0x85ebca6b);
+    }
+    return (h1 >>> 0).toString(16).padStart(8, '0') + "-" + (h2 >>> 0).toString(16).padStart(8, '0') + "-" + rawConcat.length;
+}
+
+function buildDiskBackupBodyObject(reason, dataHash) {
+    const safeParse = (k, def) => {
+        try {
+            const v = localStorage.getItem(k);
+            return v ? JSON.parse(v) : def;
+        } catch (_) { return def; }
+    };
+    const payload = {
+        exportedAt: new Date().toISOString(),
+        system: "Kurumsal_Yonetim_Sistemi",
+        version: (typeof APP_CURRENT_VERSION !== 'undefined') ? APP_CURRENT_VERSION : "1.5.7",
+        backupType: "smart_disk_auto",
+        reason: reason || "Değişiklik Sonrası Otomatik Yedek",
+        kurumInfo: safeParse('portal_kurum', kurumInfo),
+        master_pwd: localStorage.getItem('portal_master_pwd') || '1234',
+        alacak_db: safeParse('alacak_db', dbAlacak),
+        okul_v25_db: safeParse('okul_v25_db', dbOgrenci),
+        app_personnel: safeParse('app_personnel', dbPersonel),
+        app_changes: safeParse('app_changes', dbPersonelChanges),
+        app_payments: safeParse('app_payments', dbPersonelPayments),
+        app_social_labels: safeParse('app_social_labels', {}),
+        app_borclar: safeParse('app_borclar', dbBorclar),
+        app_borc_odemeler: safeParse('app_borc_odemeler', dbBorcOdemeler)
+    };
+    return { reason: reason || "Otomatik Yedek", dataHash, payload };
+}
+
+function hasPendingRealChangesForDiskBackup() {
+    if (!_kysCoreMutationSeen) return false;
+    const currentHash = computeCoreDataHash();
+    if (!currentHash) return false;
+    if (currentHash === _kysSessionBaselineHash) return false;
+    const lastSavedHash = localStorage.getItem('kys_last_disk_backup_hash') || "";
+    if (currentHash === lastSavedHash) return false;
+    return true;
+}
+
+async function triggerSmartDiskBackup(reason = "Değişiklik Sonrası Otomatik Yedek") {
+    if (!hasPendingRealChangesForDiskBackup()) return { skipped: true, reason: "no_changes" };
+    if (typeof getLocalBridgeConfig !== 'function') return { skipped: true, reason: "no_bridge" };
+    const cfg = getLocalBridgeConfig();
+    if (!cfg) return { skipped: true, reason: "no_bridge" };
+
+    const currentHash = computeCoreDataHash();
+    const bodyObj = buildDiskBackupBodyObject(reason, currentHash);
+    const bodyStr = JSON.stringify(bodyObj);
+
+    try {
+        const url = `http://127.0.0.1:${cfg.port}/save-backup?token=${encodeURIComponent(cfg.token)}`;
+        const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=UTF-8" },
+            body: bodyStr,
+            keepalive: true,
+            cache: "no-store"
+        });
+        if (res.ok) {
+            const data = await res.json();
+            if (data && data.ok) {
+                localStorage.setItem('kys_last_disk_backup_hash', currentHash);
+                _kysSessionBaselineHash = currentHash;
+                _kysCoreMutationSeen = false;
+                if (typeof currentActiveTab !== 'undefined' && currentActiveTab === 'ayarlar') {
+                    loadDiskBackupFilesUI();
+                }
+                return data;
+            }
+        }
+    } catch (err) {
+        console.warn("Otomatik disk yedeği gönderim uyarısı:", err);
+    }
+    return { skipped: true, reason: "bridge_error" };
+}
+
+function flushSmartDiskBackupOnExit(reason = "Çıkış Otomatik Yedeği") {
+    if (!hasPendingRealChangesForDiskBackup()) return false;
+    if (typeof getLocalBridgeConfig !== 'function') return false;
+    const cfg = getLocalBridgeConfig();
+    if (!cfg) return false;
+
+    const currentHash = computeCoreDataHash();
+    const bodyStr = JSON.stringify(buildDiskBackupBodyObject(reason, currentHash));
+    const url = `http://127.0.0.1:${cfg.port}/save-backup?token=${encodeURIComponent(cfg.token)}`;
+
+    let sent = false;
+    try {
+        if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+            const blob = new Blob([bodyStr], { type: 'text/plain;charset=UTF-8' });
+            sent = navigator.sendBeacon(url, blob);
+        }
+    } catch (_) {}
+
+    if (!sent) {
+        try {
+            fetch(url, {
+                method: "POST",
+                headers: { "Content-Type": "text/plain;charset=UTF-8" },
+                body: bodyStr,
+                keepalive: true
+            });
+            sent = true;
+        } catch (_) {}
+    }
+
+    if (sent) {
+        localStorage.setItem('kys_last_disk_backup_hash', currentHash);
+        _kysSessionBaselineHash = currentHash;
+        _kysCoreMutationSeen = false;
+    }
+    return sent;
+}
+
+function scheduleSmartDiskBackup(delayMs = 5000) {
+    if (_kysSmartBackupTimer) clearTimeout(_kysSmartBackupTimer);
+    _kysSmartBackupTimer = setTimeout(() => {
+        _kysSmartBackupTimer = null;
+        triggerSmartDiskBackup("Otomatik Değişiklik Yedeği");
+    }, delayMs);
+}
+
+function initSmartAutoBackupEngine() {
+    _kysSessionBaselineHash = computeCoreDataHash();
+    _kysCoreMutationSeen = false;
+
+    if (!window._kysStorageBackupHooked && typeof Storage !== 'undefined') {
+        window._kysStorageBackupHooked = true;
+        const origSetItem = Storage.prototype.setItem;
+        const origRemoveItem = Storage.prototype.removeItem;
+
+        Storage.prototype.setItem = function(key, value) {
+            const isCore = (this === window.localStorage) && CORE_BACKUP_KEYS.includes(String(key));
+            const prevVal = isCore ? origSetItem && this.getItem(key) : null;
+            origSetItem.apply(this, arguments);
+            if (isCore && String(value) !== String(prevVal)) {
+                _kysCoreMutationSeen = true;
+                scheduleSmartDiskBackup(5000);
+            }
+        };
+
+        Storage.prototype.removeItem = function(key) {
+            const isCore = (this === window.localStorage) && CORE_BACKUP_KEYS.includes(String(key));
+            const existed = isCore && (this.getItem(key) !== null);
+            origRemoveItem.apply(this, arguments);
+            if (isCore && existed) {
+                _kysCoreMutationSeen = true;
+                scheduleSmartDiskBackup(5000);
+            }
+        };
+    }
+
+    document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden") {
+            flushSmartDiskBackupOnExit("Sekme Gizlendi / Ara Yedek");
+        }
+    });
+    window.addEventListener("pagehide", () => flushSmartDiskBackupOnExit("Pencere Kapanış Yedeği"));
+    window.addEventListener("beforeunload", () => flushSmartDiskBackupOnExit("Çıkış Yedeği"));
+}
+
+async function loadDiskBackupFilesUI() {
+    const box = document.getElementById("diskBackupFolderList");
+    if (!box) return;
+    const cfg = typeof getLocalBridgeConfig === 'function' ? getLocalBridgeConfig() : null;
+    if (!cfg) {
+        box.innerHTML = `<div style="font-size: 11px; color: var(--text-dim);">Saat/tarihli klasör yedeği için programı <strong>Sistemi_Baslat.bat</strong> üzerinden açın.</div>`;
+        return;
+    }
+    try {
+        const res = await fetch(`http://127.0.0.1:${cfg.port}/list-backups?token=${encodeURIComponent(cfg.token)}`, { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        const files = (data && Array.isArray(data.files)) ? data.files : [];
+        if (files.length === 0) {
+            box.innerHTML = `<div style="font-size: 11px; color: var(--text-muted);">Henüz değişiklik tespit edilmediği için yeni dosya yedeği yazılmadı (hareket olduğunda otomatik kaydedilir).</div>`;
+            return;
+        }
+        box.innerHTML = `
+            <div style="font-size: 11px; color: var(--success); font-weight: 700; margin-bottom: 6px;">
+                <i class="fa-solid fa-folder-open"></i> Otomatik_Yedekler\\ Klasöründe ${files.length} Saat/Tarihli Yedek:
+            </div>
+            <div style="max-height: 110px; overflow-y: auto; font-size: 11px; color: var(--text-muted); display: flex; flex-direction: column; gap: 3px;">
+                ${files.slice(0, 8).map(f => `<div>• <strong>${f.name}</strong> <span style="opacity:0.8;">(${f.sizeKb} KB • ${f.time})</span></div>`).join("")}
+            </div>
+        `;
+    } catch (_) {}
+}
+
 // BAŞLATMA
 window.addEventListener("DOMContentLoaded", () => {
     updateBrandDisplay();
@@ -2183,6 +2414,8 @@ window.addEventListener("DOMContentLoaded", () => {
     updateGlobalBadges();
     calculateNotifications();
     initCurrencyMasks();
+    if (typeof initLocalBridgeFromHash === "function") initLocalBridgeFromHash();
+    initSmartAutoBackupEngine();
 
     // Kayıtlı sidebar daraltma durumu
     if (localStorage.getItem("portal_sidebar_collapsed") === "true") {

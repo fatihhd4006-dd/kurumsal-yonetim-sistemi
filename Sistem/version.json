@@ -1,7 +1,7 @@
 {
   "appName": "Kurumsal Yönetim Sistemi",
-  "version": "1.5.6",
-  "releaseDate": "2026-12-02",
+  "version": "1.5.9",
+  "releaseDate": "2026-12-03",
   "title": "Tek Tıkla İndirmesiz Doğrudan Güncelleme & Otomatik Yeniden Başlatma",
   "author": "dgn • systems",
   "affectedModules": [
@@ -10,19 +10,19 @@
     "borc",
     "genel"
   ],
-  "ogrenciVersion": "1.5.6",
-  "ogrenciReleaseDate": "2026-12-02",
+  "ogrenciVersion": "1.5.9",
+  "ogrenciReleaseDate": "2026-12-03",
   "ogrenciDownloadUrl": "https://raw.githubusercontent.com/fatihhd4006-dd/kurumsal-yonetim-sistemi/main/ogrenci_takip_paneli.html",
   "ogrenciNotes": [
     "Canlı Borsa ve serbest piyasa kurları (USD, EUR, GBP, Gram/Çeyrek Altın, BIST 100) güncel piyasa verileri ve dinamik değişim oranlarıyla yenilendi.",
     "Günlük Tahsilat & Kasa Raporu sekme karmaşası kaldırılarak Vezne & Tahsilat içine doğrudan Günlük Rapor tuşu eklendi."
   ],
   "notes": [
-    "Maaş, Sosyal Haklar, Kira ve Zam tabloları tüm temalara (Açık/Koyu/Gri/Bordo/Monokai) tam uyumlu yüksek kontrastlı renklere geçirildi.",
-    "Zam İşlemleri modülüne Kira Zammı uygulama özelliği ve Kira Takibi ekranına hızlı zam butonları eklendi.",
-    "Canlı Borsa şeridi ve döviz/altın motoru güncel serbest piyasa verileri ve BIST 100 ile yenilendi.",
-    "Günlük Tahsilat & Kasa Raporu Vezne & Tahsilat ekranının içine tek tuşla açılacak şekilde entegre edildi.",
-    "Arka plan veri tarama ve kurtarma aracı (Kurum_Veri_Kurtarma.bat) pakete eklendi; Veri_Profili ve Otomatik_Yedekler %100 korunur."
+    "Güncelleme denetimi ve kurulumu tamamen arka planda görünmeden çalışacak şekilde yenilendi (tarayıcıda ZIP indirme veya siyah konsol ekranı açmaz).",
+    "Değişiklik bazlı akıllı disk yedekleme eklendi: sistemde işlem yapıldıysa Otomatik_Yedekler klasörüne tarih-saatli (.json) yedek kaydeder; hareket olmadıysa gereksiz yedek oluşturmaz.",
+    "Klasör yapısı sadeleştirilerek tüm uygulama dosyaları Sistem alt klasöründe toplandı (Veri_Profili %100 korunur).",
+    "Yeni güncelleme çıktığında üstte kırmızı bildirim çubuğu ve yan menüde kırmızı rozet otomatik görünür.",
+    "Maaş tabloları tüm temalara tam uyumlu hâle getirildi; Kira Zammı ve güncel Canlı Borsa motoru eklendi."
   ],
   "minAppVersion": "1.0.0",
   "downloadUrl": "https://github.com/fatihhd4006-dd/kurumsal-yonetim-sistemi/archive/refs/heads/main.zip"

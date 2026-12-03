@@ -22,16 +22,12 @@ if not exist "%BACKUP_DIR%" (
     mkdir "%BACKUP_DIR%" >nul 2>&1
 )
 
-:: 0. Acilista GitHub Uzerinden Otomatik Guncelleme Denetimi (Veri_Profili ve Otomatik_Yedekler Korunur)
-if exist "%UPDATER_PS1%" (
-    echo [Kurumsal Yonetim Sistemi] Guncellemeler denetleniyor...
-    powershell -NoProfile -ExecutionPolicy Bypass -File "%UPDATER_PS1%" -BaseDir "%BASE_DIR%"
-)
+:: 0. Guncelleme ve yedekleme koprusu tamamen arka planda (gorunmeden) calisacak
 
 :: 1. Turkce karakter ve bosluk iceren dosya yolunu gecerli file:/// URI bicimine cevir
 set "KYS_HTML=%HTML_PATH%"
 set "HTML_URI="
-for /f "delims=" %%U in ('powershell -NoProfile -Command "[System.Uri]::new($env:KYS_HTML).AbsoluteUri"') do set "HTML_URI=%%U"
+for /f "delims=" %%U in ('powershell -NoProfile -WindowStyle Hidden -Command "[System.Uri]::new($env:KYS_HTML).AbsoluteUri"') do set "HTML_URI=%%U"
 if not defined HTML_URI set "HTML_URI=%HTML_PATH%"
 
 :: 2. Microsoft Edge veya Google Chrome Denetimi
@@ -48,10 +44,10 @@ if exist "%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe" (
     set "TARGET_BROWSER=%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe"
 )
 
-:: 3. Uygulama Ici Otomatik Guncelleme Koprusu ile Pencereyi Baslat (ZIP indirmeden dogrudan guncelleme)
+:: 3. Arka planda gorunmeden guncelle ve yerel yedekleme koprusuyle pencereyi ac
 if defined TARGET_BROWSER (
     if exist "%BRIDGE_PS1%" (
-        start "" powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "%BRIDGE_PS1%" -BaseDir "%BASE_DIR%" -BrowserExe "%TARGET_BROWSER%" -HtmlUri "%HTML_URI%" -ProfileDir "%DATA_PROFILE%"
+        start "" powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "%BRIDGE_PS1%" -BaseDir "%BASE_DIR%" -BrowserExe "%TARGET_BROWSER%" -HtmlUri "%HTML_URI%" -ProfileDir "%DATA_PROFILE%" -AutoSyncOnStart
         goto :FINISH_AND_EXIT
     )
     start "" "%TARGET_BROWSER%" --app="%HTML_URI%" --user-data-dir="%DATA_PROFILE%" --no-first-run --no-default-browser-check

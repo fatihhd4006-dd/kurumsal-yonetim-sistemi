@@ -1,5 +1,5 @@
 ============================================================
-      KURUMSAL YÖNETİM SİSTEMİ - TAŞINABİLİR SÜRÜM (v1.5.6)
+      KURUMSAL YÖNETİM SİSTEMİ - TAŞINABİLİR SÜRÜM (v1.5.9)
 ============================================================
 
 Bu sürüm herhangi bir kuruluma veya yönetici iznine ihtiyaç duymaz.
