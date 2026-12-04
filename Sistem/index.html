@@ -95,18 +95,40 @@
                     </div>
 
                     <form onsubmit="handleSetupPassword(event)" class="login-form-minimal">
-                        <input type="password" id="setupPass1" class="login-input-clean" placeholder="Yeni Şifre..." required>
-                        <input type="password" id="setupPass2" class="login-input-clean" placeholder="Şifre Tekrar..." required>
+                        <input type="password" id="setupPass1" class="login-input-clean" placeholder="Yeni Şifre (en az 4 karakter)..." minlength="4" required>
+                        <input type="password" id="setupPass2" class="login-input-clean" placeholder="Şifre Tekrar..." minlength="4" required>
                         <button type="submit" class="login-btn-clean">
                             <i class="fa-solid fa-check"></i>
-                            <span>Şifreyi Kaydet ve Başlat</span>
+                            <span>Şifreyi Kaydet ve Kurtarma Anahtarı Oluştur</span>
                         </button>
                     </form>
-                    <div style="margin-top: 12px;">
-                        <button type="button" class="auth-reset-btn" onclick="localStorage.setItem('portal_user_initialized','true'); checkAuth();">
-                            <i class="fa-solid fa-arrow-left"></i> Şifre Ekranına Geri Dön
+                </div>
+
+                <!-- DURUM A2: İLK KURULUM SONRASI KURTARMA ANAHTARINI KAYDETME EKRANI -->
+                <div id="authRecoveryRevealBox" style="display: none; width: 100%; text-align: center;">
+                    <span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; background: rgba(245, 158, 11, 0.2); border: 1px solid rgba(251, 191, 36, 0.45); color: #fde68a; font-size: 11px; font-weight: 700; margin-bottom: 10px;">
+                        <i class="fa-solid fa-key"></i> Kurum Kurtarma Anahtarınız Hazır
+                    </span>
+                    <p style="margin: 0 0 10px 0; font-size: 12px; color: rgba(255,255,255,0.85); line-height: 1.45;">
+                        Şifrenizi unutursanız bu tek gizli anahtarla sıfırlayabilirsiniz. <b>Telefonla fotoğrafını çekin veya bilgisayarınıza indirin.</b>
+                    </p>
+                    <div id="revealRecoveryKeyDisplay" style="padding: 12px; border-radius: 10px; background: rgba(15, 23, 42, 0.72); border: 1px dashed rgba(251, 191, 36, 0.55); color: #fde68a; font-family: Consolas, monospace; font-size: 17px; font-weight: 800; letter-spacing: 2px; margin-bottom: 10px; user-select: all;"></div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;">
+                        <button type="button" class="login-btn-clean" onclick="copyRevealRecoveryKey()" style="padding: 9px; font-size: 12.5px; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2);">
+                            <i class="fa-regular fa-copy"></i> <span>Kopyala</span>
+                        </button>
+                        <button type="button" class="login-btn-clean" onclick="downloadRevealRecoveryKeyTxt()" style="padding: 9px; font-size: 12.5px; background: rgba(99, 102, 241, 0.35); border: 1px solid rgba(129, 140, 248, 0.45);">
+                            <i class="fa-solid fa-download"></i> <span>Dosya İndir (.txt)</span>
                         </button>
                     </div>
+                    <label style="display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 12px; color: rgba(255,255,255,0.88); margin-bottom: 12px; cursor: pointer;">
+                        <input type="checkbox" id="chkRecoveryKeySaved" style="width: 15px; height: 15px; accent-color: #f59e0b;">
+                        <span>Kurtarma anahtarımı güvenli bir yere kaydettim</span>
+                    </label>
+                    <button type="button" class="login-btn-clean" onclick="confirmRecoveryKeySavedAndEnter()">
+                        <i class="fa-solid fa-right-to-bracket"></i>
+                        <span>Sisteme Giriş Yap</span>
+                    </button>
                 </div>
 
                 <!-- DURUM B: SONRAKİ GİRİŞLER - ŞİFRE İLE GİRİŞ -->
@@ -119,10 +141,11 @@
                         <div class="login-secure-label" id="authLoginSubGreeting">Yetkili Oturumu &bull; Sistem Hazır</div>
                         <div class="login-free-badge">
                             <span class="live-dot-green"></span>
-                            <span>v1.5.9 &bull; Çevrimdışı Kasa</span>
+                            <span>v1.5.14 &bull; Çevrimdışı Kasa</span>
                         </div>
                     </div>
 
+                    <div id="authLoginLockAlert" style="display: none; margin-bottom: 12px; padding: 10px 12px; border-radius: 10px; background: rgba(244, 63, 94, 0.22); border: 1px solid rgba(251, 113, 133, 0.5); color: #ffe4e6; font-size: 12.5px; font-weight: 600; text-align: center;"></div>
                     <form onsubmit="handlePasswordOnlyLogin(event)" class="login-form-minimal">
                         <div style="position: relative; width: 100%;">
                             <input type="password" id="loginPassOnly" class="login-input-clean" placeholder="••••••••" required autofocus>
@@ -130,15 +153,79 @@
                                 <i id="toggleIconLogin" class="fa-regular fa-eye"></i>
                             </button>
                         </div>
-                        <button type="submit" class="login-btn-clean">
+                        <button type="submit" id="btnLoginSubmit" class="login-btn-clean">
                             <i class="fa-solid fa-right-to-bracket"></i>
                             <span>Güvenli Giriş Yap</span>
                         </button>
                     </form>
 
                     <div style="margin-top: 14px;">
-                        <button type="button" class="auth-reset-btn" onclick="localStorage.removeItem('portal_user_initialized'); checkAuth();">
-                            <i class="fa-solid fa-rotate-left"></i> Yeni Şifre Belirle / Sıfırla
+                        <button type="button" class="auth-reset-btn" onclick="openForgotPasswordBox()">
+                            <i class="fa-solid fa-key"></i> Şifremi Unuttum / Kurtarma Anahtarı
+                        </button>
+                    </div>
+                </div>
+
+                <!-- DURUM C: KURTARMA ANAHTARI & KURUCU ACİL AÇMA SİSTEMİ -->
+                <div id="authForgotBox" style="display: none; width: 100%;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px;">
+                        <button type="button" id="btnForgotModeKey" class="login-btn-clean" onclick="switchForgotRecoveryMode('key')" style="padding: 8px 6px; font-size: 11.5px; background: linear-gradient(135deg, #4f46e5, #6366f1);">
+                            <i class="fa-solid fa-key"></i> <span>Kurtarma Anahtarı</span>
+                        </button>
+                        <button type="button" id="btnForgotModeFounder" class="login-btn-clean" onclick="switchForgotRecoveryMode('founder')" style="padding: 8px 6px; font-size: 11.5px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.18);">
+                            <i class="fa-solid fa-user-shield"></i> <span>Yetkili Desteği</span>
+                        </button>
+                    </div>
+
+                    <div id="authForgotLockAlert" style="display: none; margin-bottom: 10px; padding: 9px 12px; border-radius: 10px; background: rgba(244, 63, 94, 0.22); border: 1px solid rgba(251, 113, 133, 0.5); color: #ffe4e6; font-size: 12px; font-weight: 600; text-align: center;"></div>
+
+                    <!-- BÖLÜM C1: KURUM KURTARMA ANAHTARI İLE SIFIRLAMA -->
+                    <div id="forgotKeySection">
+                        <div id="forgotNoKeyWarn" style="display: none; padding: 12px; border-radius: 12px; background: rgba(245, 158, 11, 0.18); border: 1px solid rgba(251, 191, 36, 0.45); color: #fef3c7; font-size: 12px; line-height: 1.5; text-align: left; margin-bottom: 12px;">
+                            <strong><i class="fa-solid fa-triangle-exclamation"></i> Kurtarma Anahtarı Henüz Oluşturulmamış</strong><br>
+                            Bu hesapta kayıtlı Kurtarma Anahtarı yok. Sağdaki <b>Yetkili Desteği</b> sekmesinden Sistem Kurucusundan Acil Açma Kodu alabilir veya şifrenizle giriş yaptıktan sonra Ayarlar'dan anahtar üretebilirsiniz.
+                        </div>
+                        <form id="forgotKeyResetForm" onsubmit="handleForgotKeySubmit(event)" class="login-form-minimal">
+                            <input type="text" id="forgotRecoveryKey" class="login-input-clean" placeholder="KYS-XXXX-XXXX-XXXX" required autocomplete="off" style="font-family: Consolas, monospace; letter-spacing: 1.5px; text-align: center; font-weight: 700; text-transform: uppercase;">
+                            <input type="password" id="forgotNewPass1" class="login-input-clean" placeholder="Yeni Şifre (en az 4 karakter)..." minlength="4" required>
+                            <input type="password" id="forgotNewPass2" class="login-input-clean" placeholder="Yeni Şifre Tekrar..." minlength="4" required>
+                            <button type="submit" id="btnForgotKeySubmit" class="login-btn-clean">
+                                <i class="fa-solid fa-unlock-keyhole"></i>
+                                <span>Anahtarı Doğrula ve Şifreyi Güncelle</span>
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- BÖLÜM C2: ANAHTAR KAYIPSA KURUCU ACİL AÇMA SİSTEMİ -->
+                    <div id="forgotFounderSection" style="display: none;">
+                        <div style="padding: 10px 12px; border-radius: 10px; background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(251, 191, 36, 0.35); margin-bottom: 10px; text-align: center;">
+                            <div style="font-size: 11px; color: rgba(255,255,255,0.72); margin-bottom: 4px;">
+                                Bu talep kodunu sistem kurucusuna iletin:
+                            </div>
+                            <div id="forgotChallengeCodeDisplay" style="font-family: Consolas, monospace; font-size: 18px; font-weight: 800; letter-spacing: 2px; color: #fde68a; user-select: all;"></div>
+                            <div style="display: flex; justify-content: center; gap: 8px; margin-top: 6px;">
+                                <button type="button" class="auth-reset-btn" onclick="copyRescueChallengeCode()" style="font-size: 11px; padding: 3px 8px;">
+                                    <i class="fa-regular fa-copy"></i> Talep Kodunu Kopyala
+                                </button>
+                                <button type="button" class="auth-reset-btn" onclick="rotateRescueChallengeCode()" style="font-size: 11px; padding: 3px 8px;">
+                                    <i class="fa-solid fa-arrows-rotate"></i> Yenile
+                                </button>
+                            </div>
+                        </div>
+                        <form id="forgotFounderResetForm" onsubmit="handleFounderRescueSubmit(event)" class="login-form-minimal">
+                            <input type="text" id="forgotFounderToken" class="login-input-clean" placeholder="Kurucudan Gelen Acil Kod (ONAY-...)" required autocomplete="off" style="font-family: Consolas, monospace; font-size: 12px;">
+                            <input type="password" id="forgotFounderNewPass1" class="login-input-clean" placeholder="Yeni Şifre (en az 4 karakter)..." minlength="4" required>
+                            <input type="password" id="forgotFounderNewPass2" class="login-input-clean" placeholder="Yeni Şifre Tekrar..." minlength="4" required>
+                            <button type="submit" id="btnForgotFounderSubmit" class="login-btn-clean">
+                                <i class="fa-solid fa-shield-check"></i>
+                                <span>Acil Kodla Şifreyi Sıfırla</span>
+                            </button>
+                        </form>
+                    </div>
+
+                    <div style="margin-top: 12px;">
+                        <button type="button" class="auth-reset-btn" onclick="closeForgotPasswordBox()">
+                            <i class="fa-solid fa-arrow-left"></i> Giriş Ekranına Geri Dön
                         </button>
                     </div>
                 </div>
@@ -178,7 +265,7 @@
 
         <!-- Kurumsal Hallmark / Signature -->
         <div class="login-bottom-signature">
-            DGN EXECUTIVE ARCHITECTURE &bull; v1.5.9 &bull; ÖZEL İMZA TASARIMI
+            DGN EXECUTIVE ARCHITECTURE &bull; v1.5.14 &bull; ÖZEL İMZA TASARIMI
         </div>
 
     </div>
@@ -2030,6 +2117,41 @@
                                         <i class="fa-solid fa-shield-check"></i> Şifreyi Güncelle (Veriler Korunur)
                                     </button>
                                 </form>
+
+                                <!-- Çevrimdışı Kurtarma Anahtarı Yönetimi -->
+                                <div style="border-top: 1px dashed var(--border-color); margin-top: 14px; padding-top: 12px;">
+                                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px;">
+                                        <div style="font-size: 12px; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 6px;">
+                                            <i class="fa-solid fa-key" style="color: #6366f1;"></i>
+                                            <span>Kurum Kurtarma Anahtarı (Şifre Sıfırlama)</span>
+                                        </div>
+                                        <span id="badgeRecoveryStatus" class="badge-pill badge-warning" style="font-size: 10.5px; padding: 3px 8px;">Oluşturulmamış</span>
+                                    </div>
+                                    <form onsubmit="handleGenerateNewRecoveryKey(event)">
+                                        <div style="display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-bottom: 8px;">
+                                            <input type="password" id="cfgKeyGenCurrentPassword" class="input-control" placeholder="Onay için mevcut yönetici şifresi *" required>
+                                            <button type="submit" class="btn btn-subtle" style="font-weight: 600; white-space: nowrap;">
+                                                <i class="fa-solid fa-wand-magic-sparkles"></i> Yeni Anahtar Üret
+                                            </button>
+                                        </div>
+                                    </form>
+                                    <div id="cfgNewKeyRevealBox" style="display: none; padding: 10px 12px; border-radius: 10px; background: rgba(16, 185, 129, 0.1); border: 1px dashed rgba(16, 185, 129, 0.45); margin-top: 6px;">
+                                        <div style="font-size: 11px; font-weight: 700; color: #059669; margin-bottom: 4px;">
+                                            Yeni Kurtarma Anahtarınız (Lütfen kaydedin, bir daha gösterilmez):
+                                        </div>
+                                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+                                            <code id="cfgNewKeyText" style="font-size: 14px; font-weight: 800; letter-spacing: 1.5px; color: var(--text-main);"></code>
+                                            <div style="display: flex; gap: 6px;">
+                                                <button type="button" class="btn btn-subtle" onclick="copySettingsNewRecoveryKey()" style="padding: 4px 10px; font-size: 11.5px;">
+                                                    <i class="fa-regular fa-copy"></i> Kopyala
+                                                </button>
+                                                <button type="button" class="btn btn-subtle" onclick="downloadSettingsNewRecoveryKeyTxt()" style="padding: 4px 10px; font-size: 11.5px;">
+                                                    <i class="fa-solid fa-download"></i> İndir (.txt)
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
                         </div>
 
@@ -2040,12 +2162,12 @@
                                     <i class="fa-solid fa-arrows-rotate" style="color: #3b82f6;"></i>
                                     <span>Sistem Güncelleme Merkezi</span>
                                 </div>
-                                <span class="badge-pill badge-primary" id="badgeAppVersion" style="font-size: 11px; padding: 4px 10px;">Sürüm v1.5.9</span>
+                                <span class="badge-pill badge-primary" id="badgeAppVersion" style="font-size: 11px; padding: 4px 10px;">Sürüm v1.5.14</span>
                             </div>
                             
                             <div style="margin-bottom: 14px;">
                                 <div style="font-size: 13.5px; font-weight: 700; color: var(--text-main); margin-bottom: 4px;" id="lblCurrentVersionText">
-                                    Mevcut Sürüm: v1.5.9 (03.12.2026)
+                                    Mevcut Sürüm: v1.5.14 (04.12.2026)
                                 </div>
                                 <p style="font-size: 12px; color: var(--text-muted); line-height: 1.5; margin: 0 0 8px 0;">
                                     Güncellemeler <strong>Sistemi_Baslat.bat</strong> açılışında otomatik denetlenir ve <strong>Veri_Profili</strong> verilerinize dokunulmadan yüklenir.
@@ -3567,7 +3689,7 @@
                         Sisteminiz En Güncel Sürümde!
                     </div>
                     <div id="modalUpToDateDesc" style="font-size: 12px; color: var(--text-muted); line-height: 1.5; margin-bottom: 16px;">
-                        Kullandığınız <strong id="modalUpToDateVersion">v1.5.9</strong> sürümü en son özelliklere sahiptir. Tüm verileriniz yerel kasanızda güvenle korunmaktadır.
+                        Kullandığınız <strong id="modalUpToDateVersion">v1.5.14</strong> sürümü en son özelliklere sahiptir. Tüm verileriniz yerel kasanızda güvenle korunmaktadır.
                     </div>
 
                     <div style="background: var(--bg-card-subtle); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 12px; text-align: left; margin-bottom: 16px;">
@@ -3587,7 +3709,7 @@
                         <button type="button" class="btn btn-primary" onclick="closeModal('modalSystemUpdate')" style="min-width: 110px;">
                             Tamam
                         </button>
-                        <button type="button" class="btn btn-subtle" onclick="runInAppSystemUpdate('1.5.9', true)" title="Sistem dosyalarını onar ve baştan doğrula">
+                        <button type="button" class="btn btn-subtle" onclick="runInAppSystemUpdate('1.5.14', true)" title="Sistem dosyalarını onar ve baştan doğrula">
                             <i class="fa-solid fa-wrench"></i> Sistemi Doğrula &amp; Onar
                         </button>
                     </div>

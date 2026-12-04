@@ -199,23 +199,29 @@ function checkAuth() {
         authOverlay.classList.add("hidden");
         const activeTab = new URLSearchParams(window.location.search).get('tab') || localStorage.getItem('portal_active_tab') || 'alacak-kayitlari';
         switchAppTab(activeTab);
+        notifyIfMissingRecoveryKey();
     } else {
         authOverlay.classList.remove("hidden");
 
         const setupBox = document.getElementById("authSetupBox");
+        const revealBox = document.getElementById("authRecoveryRevealBox");
         const loginBox = document.getElementById("authLoginBox");
+        const forgotBox = document.getElementById("authForgotBox");
+        if (revealBox) revealBox.style.display = "none";
+        if (forgotBox) forgotBox.style.display = "none";
 
         if (!isInitialized) {
-            // İlk kez kullanıcı oluşturma / üye olma ekranı
-            setupBox.style.display = "block";
-            loginBox.style.display = "none";
+            // İlk kez kullanıcı oluşturma
+            if (setupBox) setupBox.style.display = "block";
+            if (loginBox) loginBox.style.display = "none";
         } else {
-            // Sonraki girişlerde sadece şifre girme ekranı
-            setupBox.style.display = "none";
-            loginBox.style.display = "block";
+            // Sonraki girişlerde şifre ekranı
+            if (setupBox) setupBox.style.display = "none";
+            if (loginBox) loginBox.style.display = "block";
+            refreshLockoutCountdownUI('login');
             setTimeout(() => {
                 const passInput = document.getElementById("loginPassOnly");
-                if (passInput) passInput.focus();
+                if (passInput && !passInput.disabled) passInput.focus();
             }, 100);
         }
     }
@@ -406,15 +412,545 @@ function loadSavedLoginScene() {
 function setSignatureAmbiance(id) { setLoginScene(id); }
 function loadSavedSignatureAmbiance() { loadSavedLoginScene(); }
 
-// İlk Kurulum: Şifre Oluşturma
-function handleSetupPassword(e) {
+// ============================================================================
+// GÜVENLİK: SHA-256 ŞİFRELEME, KURTARMA ANAHTARI, 5 DENEME KİLİDİ & KURUCU ACİL AÇMA
+// ============================================================================
+const FOUNDER_PUBLIC_JWK = {
+    kty: "EC",
+    crv: "P-256",
+    x: "MV1DBs4BAwW1b4VFGdDC5Wzb2Sn38oNs9TF05mqPEGw",
+    y: "71co0R4ap30vsIvcQ2sq-JXVyoQttNvPBTKQAlDPN0c",
+    ext: true,
+    key_ops: ["verify"]
+};
+const AUTH_MAX_ATTEMPTS = 5;
+const AUTH_LOCKOUT_MS = 60 * 1000;
+const RESCUE_CHALLENGE_EXPIRY_MS = 30 * 60 * 1000;
+let _authLockIntervals = { login: null, otp: null };
+let _pendingSetupRecoveryKey = "";
+let _settingsGeneratedRecoveryKey = "";
+
+function fallbackFnvHash(text) {
+    let h1 = 0x811c9dc5;
+    let h2 = 0x9e3779b9;
+    const str = "KYS_V1:" + String(text || "");
+    for (let i = 0; i < str.length; i++) {
+        const c = str.charCodeAt(i);
+        h1 ^= c;
+        h1 = Math.imul(h1, 0x01000193);
+        h2 ^= (c + i);
+        h2 = Math.imul(h2, 0x85ebca6b);
+    }
+    return "fnv2:" + (h1 >>> 0).toString(16).padStart(8, "0") + (h2 >>> 0).toString(16).padStart(8, "0");
+}
+
+async function hashAuthSecret(plainText) {
+    const payload = "KYS_V1:" + String(plainText || "");
+    if (window.crypto && window.crypto.subtle && typeof TextEncoder !== "undefined") {
+        try {
+            const buf = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(payload));
+            const hex = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+            return "sha256:" + hex;
+        } catch (_) {}
+    }
+    return fallbackFnvHash(plainText);
+}
+
+async function saveHashedPassword(newPwd) {
+    const hashed = await hashAuthSecret(String(newPwd || "").trim());
+    localStorage.setItem('portal_master_pwd_hash', hashed);
+    localStorage.removeItem('portal_master_pwd');
+    localStorage.removeItem('portal_sys_password');
+    localStorage.setItem('portal_user_initialized', 'true');
+    return hashed;
+}
+
+async function verifyStoredPassword(inputPwd) {
+    const candidate = String(inputPwd || "").trim();
+    if (!candidate) return false;
+    const storedHash = localStorage.getItem('portal_master_pwd_hash');
+    if (storedHash) {
+        if (storedHash.startsWith("fnv2:")) {
+            return fallbackFnvHash(candidate) === storedHash;
+        }
+        const computed = await hashAuthSecret(candidate);
+        return computed === storedHash;
+    }
+    const legacyPlain = localStorage.getItem('portal_master_pwd') || localStorage.getItem('portal_sys_password') || "1234";
+    if (candidate === legacyPlain) {
+        await saveHashedPassword(candidate);
+        return true;
+    }
+    return false;
+}
+
+function normalizeRecoveryKey(raw) {
+    return String(raw || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+
+function generateInstitutionRecoveryKey() {
+    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const pick = (len) => {
+        const chars = [];
+        if (window.crypto && window.crypto.getRandomValues) {
+            const buf = new Uint32Array(len);
+            window.crypto.getRandomValues(buf);
+            for (let i = 0; i < len; i++) chars.push(alphabet[buf[i] % alphabet.length]);
+        } else {
+            for (let i = 0; i < len; i++) chars.push(alphabet[Math.floor(Math.random() * alphabet.length)]);
+        }
+        return chars.join("");
+    };
+    return `KYS-${pick(4)}-${pick(4)}-${pick(4)}`;
+}
+
+async function saveHashedRecoveryKey(rawKey) {
+    const norm = normalizeRecoveryKey(rawKey);
+    const hash = await hashAuthSecret("REC:" + norm);
+    localStorage.setItem('portal_recovery_key_hash', hash);
+    return hash;
+}
+
+async function verifyRecoveryKey(enteredKey) {
+    const storedHash = localStorage.getItem('portal_recovery_key_hash');
+    if (!storedHash) return false;
+    const norm = normalizeRecoveryKey(enteredKey);
+    if (!norm) return false;
+    if (storedHash.startsWith("fnv2:")) {
+        return fallbackFnvHash("REC:" + norm) === storedHash;
+    }
+    return (await hashAuthSecret("REC:" + norm)) === storedHash;
+}
+
+function downloadRecoveryKeyTxt(rawKey) {
+    if (!rawKey) return;
+    const kurumName = (typeof kurumInfo !== 'undefined' && kurumInfo && kurumInfo.name) ? kurumInfo.name : "Kurumsal Yönetim Sistemi";
+    const now = new Date();
+    const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const body =
+        "================================================================\r\n" +
+        `${kurumName} - GİZLİ KURTARMA ANAHTARI\r\n` +
+        `Oluşturma Tarihi: ${now.toLocaleString('tr-TR')}\r\n` +
+        "================================================================\r\n\r\n" +
+        `KURTARMA ANAHTARINIZ:\r\n${rawKey}\r\n\r\n` +
+        "ÖNEMLİ UYARI:\r\n" +
+        "- Şifrenizi unuttuğunuzda giriş ekranından 'Şifremi Unuttum' diyerek\r\n" +
+        "  bu anahtarla şifrenizi yenileyebilirsiniz.\r\n" +
+        "- Bu dosyayı güvenli bir yerde (USB bellek veya telefon) saklayın.\r\n" +
+        "================================================================\r\n";
+    const blob = new Blob([body], { type: "text/plain;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Kurum_Kurtarma_Anahtari_${dateStr}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast("Kurtarma anahtarı .txt dosyası olarak indirildi!");
+}
+
+async function copyPlainTextSafe(txt, msg) {
+    if (!txt) return;
+    try {
+        await navigator.clipboard.writeText(txt);
+        showToast(msg);
+    } catch (_) {
+        const ta = document.createElement("textarea");
+        ta.value = txt;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+        showToast(msg);
+    }
+}
+
+function getAuthLockoutRemainingMs(kind) {
+    const lockUntil = Number(localStorage.getItem(`portal_${kind}_lock_until`) || "0");
+    if (!lockUntil) return 0;
+    const rem = lockUntil - Date.now();
+    if (rem <= 0) {
+        localStorage.removeItem(`portal_${kind}_lock_until`);
+        localStorage.setItem(`portal_${kind}_fail_count`, "0");
+        return 0;
+    }
+    return rem;
+}
+
+function clearAuthFailures(kind) {
+    localStorage.removeItem(`portal_${kind}_fail_count`);
+    localStorage.removeItem(`portal_${kind}_lock_until`);
+    refreshLockoutCountdownUI(kind);
+}
+
+function recordAuthFailure(kind) {
+    const currentFails = Number(localStorage.getItem(`portal_${kind}_fail_count`) || "0") + 1;
+    if (currentFails >= AUTH_MAX_ATTEMPTS) {
+        localStorage.setItem(`portal_${kind}_lock_until`, String(Date.now() + AUTH_LOCKOUT_MS));
+        localStorage.setItem(`portal_${kind}_fail_count`, "0");
+        refreshLockoutCountdownUI(kind);
+        return { locked: true, attemptsLeft: 0, remainingSec: Math.ceil(AUTH_LOCKOUT_MS / 1000) };
+    }
+    localStorage.setItem(`portal_${kind}_fail_count`, String(currentFails));
+    return { locked: false, attemptsLeft: AUTH_MAX_ATTEMPTS - currentFails, remainingSec: 0 };
+}
+
+function refreshLockoutCountdownUI(kind) {
+    const updateOnce = () => {
+        const remMs = getAuthLockoutRemainingMs(kind);
+        if (kind === 'login') {
+            const alertEl = document.getElementById('authLoginLockAlert');
+            const btnEl = document.getElementById('btnLoginSubmit');
+            if (remMs > 0) {
+                const sec = Math.ceil(remMs / 1000);
+                if (alertEl) {
+                    alertEl.style.display = "block";
+                    alertEl.innerHTML = `<i class="fa-solid fa-lock"></i> Çok fazla hatalı şifre denemesi. Güvenlik için <b>${sec} sn</b> bekleyin.`;
+                }
+                if (btnEl) btnEl.disabled = true;
+                return true;
+            }
+            if (alertEl) { alertEl.style.display = "none"; alertEl.textContent = ""; }
+            if (btnEl) btnEl.disabled = false;
+            return false;
+        } else {
+            const alertEl = document.getElementById('authForgotLockAlert');
+            const btnKey = document.getElementById('btnForgotKeySubmit');
+            const btnFounder = document.getElementById('btnForgotFounderSubmit');
+            if (remMs > 0) {
+                const sec = Math.ceil(remMs / 1000);
+                if (alertEl) {
+                    alertEl.style.display = "block";
+                    alertEl.innerHTML = `<i class="fa-solid fa-lock"></i> Çok fazla hatalı deneme. Güvenlik için <b>${sec} sn</b> bekleyin.`;
+                }
+                if (btnKey) btnKey.disabled = true;
+                if (btnFounder) btnFounder.disabled = true;
+                return true;
+            }
+            if (alertEl) { alertEl.style.display = "none"; alertEl.textContent = ""; }
+            if (btnKey) btnKey.disabled = false;
+            if (btnFounder) btnFounder.disabled = false;
+            return false;
+        }
+    };
+
+    if (_authLockIntervals[kind]) {
+        clearInterval(_authLockIntervals[kind]);
+        _authLockIntervals[kind] = null;
+    }
+    if (updateOnce()) {
+        _authLockIntervals[kind] = setInterval(() => {
+            if (!updateOnce() && _authLockIntervals[kind]) {
+                clearInterval(_authLockIntervals[kind]);
+                _authLockIntervals[kind] = null;
+            }
+        }, 1000);
+    }
+}
+
+function getOrCreateRescueChallenge(forceNew = false) {
+    if (!forceNew) {
+        try {
+            const existing = JSON.parse(localStorage.getItem('portal_rescue_challenge') || "null");
+            if (existing && existing.code && existing.expiresAt && Number(existing.expiresAt) > Date.now()) {
+                return existing.code;
+            }
+        } catch (_) {}
+    }
+    const randDigits = (n) => {
+        if (window.crypto && window.crypto.getRandomValues) {
+            const arr = new Uint32Array(n);
+            window.crypto.getRandomValues(arr);
+            return Array.from(arr).map(v => String(v % 10)).join("");
+        }
+        let s = "";
+        for (let i = 0; i < n; i++) s += String(Math.floor(Math.random() * 10));
+        return s;
+    };
+    const code = `KYS-${randDigits(4)}-${randDigits(4)}`;
+    localStorage.setItem('portal_rescue_challenge', JSON.stringify({
+        code,
+        expiresAt: Date.now() + RESCUE_CHALLENGE_EXPIRY_MS
+    }));
+    return code;
+}
+
+function rotateRescueChallengeCode() {
+    const code = getOrCreateRescueChallenge(true);
+    const el = document.getElementById("forgotChallengeCodeDisplay");
+    if (el) el.textContent = code;
+    showToast("Yeni talep kodu üretildi: " + code);
+}
+
+function copyRescueChallengeCode() {
+    const code = document.getElementById("forgotChallengeCodeDisplay")?.textContent || "";
+    copyPlainTextSafe(code, "Talep kodu kopyalandı: " + code);
+}
+
+function base64UrlToBytes(b64u) {
+    let b64 = String(b64u || "").replace(/-/g, "+").replace(/_/g, "/");
+    while (b64.length % 4) b64 += "=";
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+}
+
+async function verifyFounderRescueSignature(challengeCode, rawToken) {
+    if (!window.crypto || !window.crypto.subtle) return false;
+    let cleanToken = String(rawToken || "").trim().replace(/\s+/g, "");
+    if (cleanToken.toUpperCase().startsWith("ONAY-")) {
+        cleanToken = cleanToken.slice(5);
+    }
+    if (!cleanToken) return false;
+    try {
+        const sigBytes = base64UrlToBytes(cleanToken);
+        const pubKey = await window.crypto.subtle.importKey(
+            "jwk",
+            FOUNDER_PUBLIC_JWK,
+            { name: "ECDSA", namedCurve: "P-256" },
+            false,
+            ["verify"]
+        );
+        return await window.crypto.subtle.verify(
+            { name: "ECDSA", hash: { name: "SHA-256" } },
+            pubKey,
+            sigBytes,
+            new TextEncoder().encode(String(challengeCode || "").trim().toUpperCase())
+        );
+    } catch (_) {
+        return false;
+    }
+}
+
+function notifyIfMissingRecoveryKey() {
+    const hasKey = !!localStorage.getItem('portal_recovery_key_hash');
+    if (!hasKey && !sessionStorage.getItem('kys_warned_no_recovery')) {
+        sessionStorage.setItem('kys_warned_no_recovery', '1');
+        setTimeout(() => {
+            if (typeof showToast === 'function') {
+                showToast("Güvenlik İpucu: 'Kurum & Ayarlar' bölümünden Kurum Kurtarma Anahtarınızı üretip saklayın.", "warning");
+            }
+        }, 1200);
+    }
+}
+
+function switchForgotRecoveryMode(mode) {
+    const keySec = document.getElementById("forgotKeySection");
+    const founderSec = document.getElementById("forgotFounderSection");
+    const btnKey = document.getElementById("btnForgotModeKey");
+    const btnFounder = document.getElementById("btnForgotModeFounder");
+
+    const activeStyle = "linear-gradient(135deg, #4f46e5, #6366f1)";
+    const inactiveStyle = "rgba(255,255,255,0.1)";
+
+    if (mode === 'founder') {
+        if (keySec) keySec.style.display = "none";
+        if (founderSec) founderSec.style.display = "block";
+        if (btnKey) btnKey.style.background = inactiveStyle;
+        if (btnFounder) btnFounder.style.background = activeStyle;
+        const chCode = getOrCreateRescueChallenge(false);
+        const disp = document.getElementById("forgotChallengeCodeDisplay");
+        if (disp) disp.textContent = chCode;
+    } else {
+        if (keySec) keySec.style.display = "block";
+        if (founderSec) founderSec.style.display = "none";
+        if (btnKey) btnKey.style.background = activeStyle;
+        if (btnFounder) btnFounder.style.background = inactiveStyle;
+        const hasKey = !!localStorage.getItem('portal_recovery_key_hash');
+        const noWarn = document.getElementById("forgotNoKeyWarn");
+        const keyForm = document.getElementById("forgotKeyResetForm");
+        if (noWarn) noWarn.style.display = hasKey ? "none" : "block";
+        if (keyForm) keyForm.style.display = hasKey ? "flex" : "none";
+    }
+    refreshLockoutCountdownUI('otp');
+}
+
+function openForgotPasswordBox() {
+    const setupBox = document.getElementById("authSetupBox");
+    const revealBox = document.getElementById("authRecoveryRevealBox");
+    const loginBox = document.getElementById("authLoginBox");
+    const forgotBox = document.getElementById("authForgotBox");
+
+    if (setupBox) setupBox.style.display = "none";
+    if (revealBox) revealBox.style.display = "none";
+    if (loginBox) loginBox.style.display = "none";
+    if (forgotBox) forgotBox.style.display = "block";
+
+    switchForgotRecoveryMode('key');
+}
+
+function closeForgotPasswordBox() {
+    const forgotBox = document.getElementById("authForgotBox");
+    const loginBox = document.getElementById("authLoginBox");
+    if (forgotBox) forgotBox.style.display = "none";
+    if (loginBox) loginBox.style.display = "block";
+    refreshLockoutCountdownUI('login');
+    const passEl = document.getElementById("loginPassOnly");
+    if (passEl && !passEl.disabled) passEl.focus();
+}
+
+async function handleForgotKeySubmit(e) {
+    if (e) e.preventDefault();
+
+    const remLock = getAuthLockoutRemainingMs('otp');
+    if (remLock > 0) {
+        refreshLockoutCountdownUI('otp');
+        showToast(`Güvenlik kilidi aktif! ${Math.ceil(remLock / 1000)} sn bekleyin.`, "error");
+        return;
+    }
+
+    const enteredKey = (document.getElementById("forgotRecoveryKey")?.value || "").trim();
+    const p1 = (document.getElementById("forgotNewPass1")?.value || "").trim();
+    const p2 = (document.getElementById("forgotNewPass2")?.value || "").trim();
+
+    if (!enteredKey) {
+        showToast("Lütfen kurum kurtarma anahtarınızı girin.", "error");
+        return;
+    }
+    if (!p1 || p1.length < 4) {
+        showToast("Yeni şifre en az 4 karakter olmalıdır.", "error");
+        return;
+    }
+    if (p1 !== p2) {
+        showToast("Yeni şifreler birbiriyle eşleşmiyor!", "error");
+        return;
+    }
+
+    const ok = await verifyRecoveryKey(enteredKey);
+    if (!ok) {
+        const res = recordAuthFailure('otp');
+        if (res.locked) {
+            showToast(`5 kez hatalı kurtarma anahtarı girildi! ${res.remainingSec} sn kilitlendi.`, "error");
+        } else {
+            showToast(`Kurtarma anahtarı hatalı! (Kalan hak: ${res.attemptsLeft})`, "error");
+        }
+        return;
+    }
+
+    await saveHashedPassword(p1);
+    clearAuthFailures('otp');
+    clearAuthFailures('login');
+    sessionStorage.setItem('portal_session_active', 'true');
+
+    if (document.getElementById("forgotRecoveryKey")) document.getElementById("forgotRecoveryKey").value = "";
+    if (document.getElementById("forgotNewPass1")) document.getElementById("forgotNewPass1").value = "";
+    if (document.getElementById("forgotNewPass2")) document.getElementById("forgotNewPass2").value = "";
+
+    document.getElementById("authOverlay").classList.add("hidden");
+    showToast("Kurtarma anahtarı doğrulandı! Yeni şifreniz kaydedildi ve giriş yapıldı.");
+    switchAppTab(localStorage.getItem('portal_active_tab') || 'alacak-kayitlari');
+}
+
+async function handleFounderRescueSubmit(e) {
+    if (e) e.preventDefault();
+
+    const remLock = getAuthLockoutRemainingMs('otp');
+    if (remLock > 0) {
+        refreshLockoutCountdownUI('otp');
+        showToast(`Güvenlik kilidi aktif! ${Math.ceil(remLock / 1000)} sn bekleyin.`, "error");
+        return;
+    }
+
+    const token = (document.getElementById("forgotFounderToken")?.value || "").trim();
+    const p1 = (document.getElementById("forgotFounderNewPass1")?.value || "").trim();
+    const p2 = (document.getElementById("forgotFounderNewPass2")?.value || "").trim();
+
+    if (!token) {
+        showToast("Lütfen sistem kurucusundan aldığınız acil açma kodunu yapıştırın.", "error");
+        return;
+    }
+    if (!p1 || p1.length < 4) {
+        showToast("Yeni şifre en az 4 karakter olmalıdır.", "error");
+        return;
+    }
+    if (p1 !== p2) {
+        showToast("Yeni şifreler birbiriyle eşleşmiyor!", "error");
+        return;
+    }
+
+    let challengeObj = null;
+    try {
+        challengeObj = JSON.parse(localStorage.getItem('portal_rescue_challenge') || "null");
+    } catch (_) {}
+
+    if (!challengeObj || !challengeObj.code || !challengeObj.expiresAt || Number(challengeObj.expiresAt) <= Date.now()) {
+        const fresh = getOrCreateRescueChallenge(true);
+        const disp = document.getElementById("forgotChallengeCodeDisplay");
+        if (disp) disp.textContent = fresh;
+        showToast("Talep kodunun süresi dolmuş. Ekrandaki yeni talep kodunu kurucuya iletin.", "error");
+        return;
+    }
+
+    const validSig = await verifyFounderRescueSignature(challengeObj.code, token);
+    if (!validSig) {
+        const res = recordAuthFailure('otp');
+        if (res.locked) {
+            showToast(`5 kez hatalı acil kod girildi! ${res.remainingSec} sn kilitlendi.`, "error");
+        } else {
+            showToast(`Acil açma kodu geçersiz! (Kalan hak: ${res.attemptsLeft})`, "error");
+        }
+        return;
+    }
+
+    localStorage.removeItem('portal_rescue_challenge');
+    await saveHashedPassword(p1);
+    const newRecKey = generateInstitutionRecoveryKey();
+    await saveHashedRecoveryKey(newRecKey);
+
+    clearAuthFailures('otp');
+    clearAuthFailures('login');
+    _pendingSetupRecoveryKey = newRecKey;
+
+    if (document.getElementById("forgotFounderToken")) document.getElementById("forgotFounderToken").value = "";
+    if (document.getElementById("forgotFounderNewPass1")) document.getElementById("forgotFounderNewPass1").value = "";
+    if (document.getElementById("forgotFounderNewPass2")) document.getElementById("forgotFounderNewPass2").value = "";
+
+    const forgotBox = document.getElementById("authForgotBox");
+    const revealBox = document.getElementById("authRecoveryRevealBox");
+    const dispEl = document.getElementById("revealRecoveryKeyDisplay");
+    const chk = document.getElementById("chkRecoveryKeySaved");
+    if (forgotBox) forgotBox.style.display = "none";
+    if (revealBox) revealBox.style.display = "block";
+    if (dispEl) dispEl.textContent = newRecKey;
+    if (chk) chk.checked = false;
+
+    showToast("Acil açma onaylandı! Yeni şifreniz ve yeni kurtarma anahtarınız hazır.");
+}
+
+function copyRevealRecoveryKey() {
+    copyPlainTextSafe(_pendingSetupRecoveryKey, "Kurtarma anahtarınız panoya kopyalandı!");
+}
+
+function downloadRevealRecoveryKeyTxt() {
+    downloadRecoveryKeyTxt(_pendingSetupRecoveryKey);
+}
+
+function confirmRecoveryKeySavedAndEnter() {
+    const chk = document.getElementById("chkRecoveryKeySaved");
+    if (chk && !chk.checked) {
+        showToast("Devam etmeden önce anahtarınızı kaydettiğinizi onaylayın.", "warning");
+        return;
+    }
+    _pendingSetupRecoveryKey = "";
+    const revealBox = document.getElementById("authRecoveryRevealBox");
+    if (revealBox) revealBox.style.display = "none";
+    sessionStorage.setItem('portal_session_active', 'true');
+    document.getElementById("authOverlay").classList.add("hidden");
+    showToast("Güvenli kurulum tamamlandı! Hoş geldiniz.");
+    switchAppTab(localStorage.getItem('portal_active_tab') || 'alacak-kayitlari');
+}
+
+// İlk Kurulum: Şifre + Kurum Kurtarma Anahtarı Oluşturma
+async function handleSetupPassword(e) {
     if (e) e.preventDefault();
 
     const p1 = (document.getElementById("setupPass1").value || "").trim();
     const p2 = (document.getElementById("setupPass2").value || "").trim();
 
-    if (!p1) {
-        showToast("Lütfen bir şifre belirleyiniz", "error");
+    if (!p1 || p1.length < 4) {
+        showToast("Lütfen en az 4 karakterli bir şifre belirleyiniz", "error");
         return;
     }
     if (p1 !== p2) {
@@ -422,30 +958,60 @@ function handleSetupPassword(e) {
         return;
     }
 
-    localStorage.setItem('portal_master_pwd', p1);
-    localStorage.setItem('portal_user_initialized', 'true');
-    sessionStorage.setItem('portal_session_active', 'true');
+    const rawKey = generateInstitutionRecoveryKey();
+    await saveHashedPassword(p1);
+    await saveHashedRecoveryKey(rawKey);
+    clearAuthFailures('login');
+    clearAuthFailures('otp');
 
-    document.getElementById("authOverlay").classList.add("hidden");
-    showToast("Giriş şifreniz başarıyla oluşturuldu!");
-    switchAppTab(localStorage.getItem('portal_active_tab') || 'alacak-kayitlari');
+    _pendingSetupRecoveryKey = rawKey;
+    const setupBox = document.getElementById("authSetupBox");
+    const revealBox = document.getElementById("authRecoveryRevealBox");
+    const dispEl = document.getElementById("revealRecoveryKeyDisplay");
+    const chk = document.getElementById("chkRecoveryKeySaved");
+
+    if (setupBox) setupBox.style.display = "none";
+    if (revealBox) revealBox.style.display = "block";
+    if (dispEl) dispEl.textContent = rawKey;
+    if (chk) chk.checked = false;
+
+    showToast("Şifreniz oluşturuldu! Lütfen kurtarma anahtarınızı kaydedin.");
 }
 
-// Sonraki Girişler: Sadece Şifre ile Giriş
-function handlePasswordOnlyLogin(e) {
+// Sonraki Girişler: Şifre Doğrulama + 5 Deneme Koruması
+async function handlePasswordOnlyLogin(e) {
     if (e) e.preventDefault();
 
-    const p = (document.getElementById("loginPassOnly").value || "").trim();
-    const masterPwd = localStorage.getItem('portal_master_pwd') || "1234";
+    const remLock = getAuthLockoutRemainingMs('login');
+    if (remLock > 0) {
+        refreshLockoutCountdownUI('login');
+        showToast(`Güvenlik kilidi aktif! ${Math.ceil(remLock / 1000)} saniye sonra tekrar deneyin.`, "error");
+        return;
+    }
 
-    if (p === masterPwd) {
+    const passEl = document.getElementById("loginPassOnly");
+    const p = (passEl ? passEl.value : "").trim();
+    const ok = await verifyStoredPassword(p);
+
+    if (ok) {
+        clearAuthFailures('login');
         sessionStorage.setItem('portal_session_active', 'true');
         document.getElementById("authOverlay").classList.add("hidden");
-        document.getElementById("loginPassOnly").value = "";
+        if (passEl) passEl.value = "";
         showToast("Giriş başarılı!");
         switchAppTab(localStorage.getItem('portal_active_tab') || 'alacak-kayitlari');
+        notifyIfMissingRecoveryKey();
     } else {
-        showToast("Hatalı şifre!", "error");
+        const res = recordAuthFailure('login');
+        if (passEl) {
+            passEl.value = "";
+            if (!res.locked) passEl.focus();
+        }
+        if (res.locked) {
+            showToast(`5 kez hatalı şifre! Güvenlik için ${res.remainingSec} saniye beklenecek.`, "error");
+        } else {
+            showToast(`Hatalı şifre! (Kalan deneme hakkı: ${res.attemptsLeft})`, "error");
+        }
     }
 }
 
@@ -761,6 +1327,10 @@ function loadSettingsTab() {
     loadSavedTheme();
     updateBrandDisplay();
     updateOkulNameLabels();
+
+    if (typeof refreshRecoverySecurityBadge === 'function') refreshRecoverySecurityBadge();
+    const keyPwdEl = document.getElementById("cfgKeyGenCurrentPassword");
+    if (keyPwdEl) keyPwdEl.value = "";
 }
 
 function saveSettingsForm(e) {
@@ -839,16 +1409,27 @@ function saveFinancialSettings(e) {
     showToast("Mali tanımlar ve POS / Banka hesapları kaydedildi!");
 }
 
-function handlePasswordChangeForm(e) {
+function refreshRecoverySecurityBadge() {
+    const badge = document.getElementById("badgeRecoveryStatus");
+    if (!badge) return;
+    if (localStorage.getItem('portal_recovery_key_hash')) {
+        badge.className = "badge-pill badge-success";
+        badge.textContent = "Aktif";
+    } else {
+        badge.className = "badge-pill badge-warning";
+        badge.textContent = "Oluşturulmamış";
+    }
+}
+
+async function handlePasswordChangeForm(e) {
     if (e) e.preventDefault();
 
     const currentPwdInput = document.getElementById("cfgCurrentPassword");
     const newPwdInput = document.getElementById("cfgPassword");
     const confirmPwdInput = document.getElementById("cfgPasswordConfirm");
 
-    const currentSaved = localStorage.getItem('portal_master_pwd') || "1234";
-
-    if (!currentPwdInput || currentPwdInput.value !== currentSaved) {
+    const ok = currentPwdInput ? await verifyStoredPassword(currentPwdInput.value) : false;
+    if (!ok) {
         showToast("Mevcut yönetici şifresi hatalı!", "error");
         return;
     }
@@ -866,12 +1447,46 @@ function handlePasswordChangeForm(e) {
         return;
     }
 
-    localStorage.setItem('portal_master_pwd', newPwd);
+    await saveHashedPassword(newPwd);
+    if (typeof markCoreMutation === 'function') markCoreMutation();
     currentPwdInput.value = "";
     newPwdInput.value = "";
     confirmPwdInput.value = "";
 
-    showToast("Yönetici şifreniz başarıyla güncellendi!");
+    showToast("Yönetici şifreniz güvenle şifrelenerek güncellendi!");
+}
+
+async function handleGenerateNewRecoveryKey(e) {
+    if (e) e.preventDefault();
+    const pwdEl = document.getElementById("cfgKeyGenCurrentPassword");
+    const pwd = pwdEl?.value || "";
+
+    const ok = await verifyStoredPassword(pwd);
+    if (!ok) {
+        showToast("Onay için girdiğiniz mevcut yönetici şifresi hatalı!", "error");
+        return;
+    }
+
+    const newKey = generateInstitutionRecoveryKey();
+    await saveHashedRecoveryKey(newKey);
+    _settingsGeneratedRecoveryKey = newKey;
+    if (pwdEl) pwdEl.value = "";
+    if (typeof markCoreMutation === 'function') markCoreMutation();
+    refreshRecoverySecurityBadge();
+
+    const box = document.getElementById("cfgNewKeyRevealBox");
+    const txt = document.getElementById("cfgNewKeyText");
+    if (txt) txt.textContent = newKey;
+    if (box) box.style.display = "block";
+    showToast("Yeni kurum kurtarma anahtarınız üretildi! Lütfen güvenli bir yere kaydedin.");
+}
+
+function copySettingsNewRecoveryKey() {
+    copyPlainTextSafe(_settingsGeneratedRecoveryKey, "Yeni kurtarma anahtarı panoya kopyalandı!");
+}
+
+function downloadSettingsNewRecoveryKeyTxt() {
+    downloadRecoveryKeyTxt(_settingsGeneratedRecoveryKey);
 }
 
 function optimizeDatabase() {
@@ -986,7 +1601,9 @@ function exportModuleJson(moduleType) {
             system: "Kurumsal_Yonetim_Sistemi",
             version: "5.0-borc-entegre",
             kurumInfo,
-            master_pwd: localStorage.getItem('portal_master_pwd') || '1234',
+            master_pwd: localStorage.getItem('portal_master_pwd') || null,
+            master_pwd_hash: localStorage.getItem('portal_master_pwd_hash') || null,
+            recovery_key_hash: localStorage.getItem('portal_recovery_key_hash') || null,
             alacak_db: dbAlacak,
             okul_v25_db: dbOgrenci,
             app_personnel: dbPersonel,
@@ -1157,14 +1774,21 @@ function importFullSystemJson(event) {
                 updatedModules.push("Borç & Emanet Takibi (" + dbBorclar.length + " Borç Kaydı)");
             }
 
-            // 5. KURUM VE ŞİFRE (Varsa)
+            // 5. KURUM, ŞİFRE VE KURTARMA AYARLARI (Varsa)
             if (data.kurumInfo) {
                 kurumInfo = data.kurumInfo;
                 localStorage.setItem('portal_kurum', JSON.stringify(kurumInfo));
             }
-            if (data.master_pwd) {
+            if (data.master_pwd_hash) {
+                localStorage.setItem('portal_master_pwd_hash', data.master_pwd_hash);
+                localStorage.removeItem('portal_master_pwd');
+                localStorage.setItem('portal_user_initialized', 'true');
+            } else if (data.master_pwd) {
                 localStorage.setItem('portal_master_pwd', data.master_pwd);
                 localStorage.setItem('portal_user_initialized', 'true');
+            }
+            if (data.recovery_key_hash) {
+                localStorage.setItem('portal_recovery_key_hash', data.recovery_key_hash);
             }
 
             // BİLGİLENDİRME VE GÜNCELLEME
@@ -2185,6 +2809,8 @@ function downloadAutoBackupSnapshot(snapId) {
 const CORE_BACKUP_KEYS = [
     'portal_kurum',
     'portal_master_pwd',
+    'portal_master_pwd_hash',
+    'portal_recovery_key_hash',
     'portal_user_initialized',
     'alacak_db',
     'okul_v25_db',
@@ -2232,7 +2858,9 @@ function buildDiskBackupBodyObject(reason, dataHash) {
         backupType: "smart_disk_auto",
         reason: reason || "Değişiklik Sonrası Otomatik Yedek",
         kurumInfo: safeParse('portal_kurum', kurumInfo),
-        master_pwd: localStorage.getItem('portal_master_pwd') || '1234',
+        master_pwd: localStorage.getItem('portal_master_pwd') || null,
+        master_pwd_hash: localStorage.getItem('portal_master_pwd_hash') || null,
+        recovery_key_hash: localStorage.getItem('portal_recovery_key_hash') || null,
         alacak_db: safeParse('alacak_db', dbAlacak),
         okul_v25_db: safeParse('okul_v25_db', dbOgrenci),
         app_personnel: safeParse('app_personnel', dbPersonel),
