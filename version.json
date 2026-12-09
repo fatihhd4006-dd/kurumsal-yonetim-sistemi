@@ -1,7 +1,7 @@
 {
   "appName": "Kurumsal Yönetim Sistemi",
-  "version": "1.5.14",
-  "releaseDate": "2026-12-04",
+  "version": "1.5.16",
+  "releaseDate": "2026-12-09",
   "title": "Tek Tıkla İndirmesiz Doğrudan Güncelleme & Otomatik Yeniden Başlatma",
   "author": "dgn • systems",
   "affectedModules": [
@@ -10,8 +10,8 @@
     "borc",
     "genel"
   ],
-  "ogrenciVersion": "1.5.14",
-  "ogrenciReleaseDate": "2026-12-04",
+  "ogrenciVersion": "1.5.16",
+  "ogrenciReleaseDate": "2026-12-09",
   "ogrenciDownloadUrl": "https://raw.githubusercontent.com/fatihhd4006-dd/kurumsal-yonetim-sistemi/main/ogrenci_takip_paneli.html",
   "ogrenciNotes": [
     "Tamamen çevrimdışı Kurum Kurtarma Anahtarı, Kurucu Acil Açma Sistemi (tek kullanımlık imzalı kod), SHA-256 şifre koruması ve 5 deneme kilidi eklendi.",
@@ -19,6 +19,7 @@
     "Günlük Tahsilat & Kasa Raporu sekme karmaşası kaldırılarak Vezne & Tahsilat içine doğrudan Günlük Rapor tuşu eklendi."
   ],
   "notes": [
+    "Diğer bilgisayarlarda güncelleme sonrası kök klasörde kalan eski dosyalar artık açılışta ve güncellemede otomatik sadeleştirilir (yalnızca Sistemi_Baslat.bat, Sistem, Veri_Profili ve Otomatik_Yedekler kalır).",
     "Giriş güvenliği yenilendi: İnternetsiz Kurum Kurtarma Anahtarı, Kurucu Acil Açma Sistemi, SHA-256 şifreli saklama ve 5 hatalı denemede 60 sn kilit koruması eklendi.",
     "Güncelleme denetimi ve kurulumu tamamen arka planda görünmeden çalışacak şekilde yenilendi (tarayıcıda ZIP indirme veya siyah konsol ekranı açmaz).",
     "Değişiklik bazlı akıllı disk yedekleme eklendi: sistemde işlem yapıldıysa Otomatik_Yedekler klasörüne tarih-saatli (.json) yedek kaydeder; hareket olmadıysa gereksiz yedek oluşturmaz.",

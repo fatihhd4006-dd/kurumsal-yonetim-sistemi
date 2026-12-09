@@ -1,4 +1,4 @@
-param(
+﻿param(
     [Parameter(Mandatory = $true)]
     [string]$BaseDir,
     [switch]$DirectBatReplace
@@ -83,10 +83,68 @@ function Download-FileWithTimeout {
     }
 }
 
+function Invoke-KurumRootCleanup {
+    param([string]$RootDir)
+    if (-not $RootDir -or -not (Test-Path $RootDir)) { return }
+    # Sadece bu 4 ana oge (ve varsa .git/.github) kokte kalir:
+    # Sistemi_Baslat.bat, Sistem\, Veri_Profili\, Otomatik_Yedekler\
+    $keepExact = @("sistemi_baslat.bat", "sistem", "veri_profili", "otomatik_yedekler", ".git", ".github")
+    $legacyDirs = @("css", "js", "assets", "kaynak_kodlar", "moduller", "belgeler", "_arsiv", "backups", "backup", "temp", "__macosx")
+    $legacyExts = @(".bat", ".vbs", ".ps1", ".exe", ".html", ".htm", ".zip", ".txt", ".md", ".tmp", ".lnk")
+
+    $backupDir = Join-Path $RootDir "Otomatik_Yedekler"
+    $archiveRoot = Join-Path $RootDir "Sistem\_Arsiv\kokten_tasinanlar"
+
+    Get-ChildItem -Path $RootDir -Force -ErrorAction SilentlyContinue | ForEach-Object {
+        $nameLower = $_.Name.ToLowerInvariant()
+        if ($keepExact -contains $nameLower) { return }
+
+        if ($nameLower -eq "sistemi_baslat.bat.new") {
+            try { Move-Item -Path $_.FullName -Destination (Join-Path $RootDir "Sistemi_Baslat.bat") -Force -ErrorAction SilentlyContinue } catch {}
+            return
+        }
+
+        if ($_.PSIsContainer) {
+            if ($legacyDirs -contains $nameLower) {
+                try { Remove-Item -Path $_.FullName -Recurse -Force -ErrorAction SilentlyContinue } catch {}
+            }
+            return
+        }
+
+        $extLower = $_.Extension.ToLowerInvariant()
+        if ($nameLower -eq "version.json" -or ($extLower -eq ".json" -and $nameLower -notmatch 'yedek')) {
+            try { Remove-Item -Path $_.FullName -Force -ErrorAction SilentlyContinue } catch {}
+            return
+        }
+        if ($extLower -eq ".json" -and $nameLower -match 'yedek') {
+            try {
+                if (-not (Test-Path $backupDir)) { New-Item -ItemType Directory -Path $backupDir -Force | Out-Null }
+                Move-Item -Path $_.FullName -Destination (Join-Path $backupDir $_.Name) -Force -ErrorAction SilentlyContinue
+            } catch {}
+            return
+        }
+        if ($extLower -in @(".xlsx", ".xls", ".xlsm")) {
+            try {
+                if (-not (Test-Path $archiveRoot)) { New-Item -ItemType Directory -Path $archiveRoot -Force | Out-Null }
+                Move-Item -Path $_.FullName -Destination (Join-Path $archiveRoot $_.Name) -Force -ErrorAction SilentlyContinue
+            } catch {}
+            return
+        }
+        if ($legacyExts -contains $extLower) {
+            try { Remove-Item -Path $_.FullName -Force -ErrorAction SilentlyContinue } catch {}
+        }
+    }
+}
+
 $tempZip = Join-Path ([System.IO.Path]::GetTempPath()) ("kys_upd_" + [Guid]::NewGuid().ToString("N") + ".zip")
 $tempExtract = Join-Path ([System.IO.Path]::GetTempPath()) ("kys_ext_" + [Guid]::NewGuid().ToString("N"))
 
 try {
+    # Kok klasor sadeleştirmesi HER calismada (guncel olsa bile) uygulanir
+    if (Test-Path (Join-Path $BaseDir "Sistem\index.html")) {
+        Invoke-KurumRootCleanup -RootDir $BaseDir
+    }
+
     # 1. Yerel surum bilgisini oku (Sistem\version.json veya kok version.json)
     $localVer = "1.0.0"
     $localVerPath = Join-Path $BaseDir "Sistem\version.json"
@@ -189,13 +247,8 @@ try {
             try { Copy-Item -Path $batSrc -Destination $batDest -Force } catch {}
         }
 
-        # Eski surumlerden kokte kalan dosyalar varsa sadele (Veri_Profili ve Otomatik_Yedekler korunur)
-        foreach ($legacyItem in @("css", "js", "assets", "kaynak_kodlar", "moduller", "belgeler", "index.html", "version.json", "Beni_Oku.txt", "Kurum_Veri_Kurtarma.bat", "run_kurumsal_yonetim.bat", "Kurumsal_Yonetim_Paneli.exe", "build_clean_button_excel.ps1", "build_full_kurumsal_excel.ps1", "build_unrestricted_kurumsal_excel.ps1")) {
-            $oldPath = Join-Path $BaseDir $legacyItem
-            if (Test-Path $oldPath) {
-                try { Remove-Item -Path $oldPath -Recurse -Force -ErrorAction SilentlyContinue } catch {}
-            }
-        }
+        # Eski surumlerden kokte kalan tum gereksiz dosya/klasorleri sadele (Veri_Profili ve Otomatik_Yedekler korunur)
+        Invoke-KurumRootCleanup -RootDir $BaseDir
     } else {
         $allFiles = Get-ChildItem -Path $appRoot -File -Recurse
         foreach ($file in $allFiles) {

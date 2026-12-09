@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory = $true)] [string]$BaseDir,
     [Parameter(Mandatory = $true)] [string]$BrowserExe,
-    [Parameter(Mandatory = $true)] [string]$HtmlUri,
+    [string]$HtmlUri = '',
+    [string]$HtmlPath = '',
     [Parameter(Mandatory = $true)] [string]$ProfileDir,
     [switch]$AutoSyncOnStart
 )
@@ -12,19 +13,16 @@ $ProfileDir = $ProfileDir.TrimEnd('\', '/')
 $BackupDir = Join-Path $BaseDir 'Otomatik_Yedekler'
 if (-not (Test-Path $BackupDir)) { New-Item -ItemType Directory -Path $BackupDir -Force | Out-Null }
 
-$utf8NoBom = [System.Text.UTF8Encoding]::new($false)
-$Token = [Guid]::NewGuid().ToString('N')
-
-# Acilista arka planda gorunmeden guncelleme denetle (Sistemi_Baslat.bat siyah pencere bekletmeden)
-if ($AutoSyncOnStart) {
-    $startupUpdater = Join-Path $BaseDir 'Sistem\kaynak_kodlar\AutoUpdate.ps1'
-    if (-not (Test-Path $startupUpdater)) { $startupUpdater = Join-Path $BaseDir 'kaynak_kodlar\AutoUpdate.ps1' }
-    if (Test-Path $startupUpdater) {
-        try {
-            & powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File $startupUpdater -BaseDir $BaseDir -DirectBatReplace | Out-Null
-        } catch {}
+if (-not $HtmlUri -and $HtmlPath) {
+    try {
+        $HtmlUri = ([System.Uri]::new($HtmlPath)).AbsoluteUri
+    } catch {
+        $HtmlUri = $HtmlPath
     }
 }
+
+$utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+$Token = [Guid]::NewGuid().ToString('N')
 
 # Loopback 127.0.0.1 uzerinde bos port ac (Firewall penceresi cikarmaz, .exe gerektirmez)
 $tcp = $null
@@ -178,8 +176,58 @@ function Get-CurrentVersionSafe {
     return ''
 }
 
-# Ilk tarayici penceresini ac
+# Ilk tarayici penceresini BEKLETMEDEN hemen ac
 Start-ManagedBrowser
+
+# Eski guncellemelerden kokte kalmis kalabalik dosyalari arka planda temizle (Veri_Profili ve Otomatik_Yedekler dokunulmaz)
+if (Test-Path (Join-Path $BaseDir 'Sistem\index.html')) {
+    $keepRoot = @('sistemi_baslat.bat', 'sistem', 'veri_profili', 'otomatik_yedekler', '.git', '.github')
+    $dropDirs = @('css', 'js', 'assets', 'kaynak_kodlar', 'moduller', 'belgeler', '_arsiv', 'backups', 'backup', 'temp', '__macosx')
+    $dropExts = @('.bat', '.vbs', '.ps1', '.exe', '.html', '.htm', '.zip', '.txt', '.md', '.tmp', '.lnk')
+    Get-ChildItem -Path $BaseDir -Force -ErrorAction SilentlyContinue | ForEach-Object {
+        $nl = $_.Name.ToLowerInvariant()
+        if ($keepRoot -contains $nl) { return }
+        if ($nl -eq 'sistemi_baslat.bat.new') {
+            try { Move-Item -Path $_.FullName -Destination (Join-Path $BaseDir 'Sistemi_Baslat.bat') -Force -ErrorAction SilentlyContinue } catch {}
+            return
+        }
+        if ($_.PSIsContainer) {
+            if ($dropDirs -contains $nl) { try { Remove-Item -Path $_.FullName -Recurse -Force -ErrorAction SilentlyContinue } catch {} }
+            return
+        }
+        $extL = $_.Extension.ToLowerInvariant()
+        if ($nl -eq 'version.json' -or ($extL -eq '.json' -and $nl -notmatch 'yedek')) {
+            try { Remove-Item -Path $_.FullName -Force -ErrorAction SilentlyContinue } catch {}
+        } elseif ($extL -eq '.json' -and $nl -match 'yedek') {
+            try { Move-Item -Path $_.FullName -Destination (Join-Path $BackupDir $_.Name) -Force -ErrorAction SilentlyContinue } catch {}
+        } elseif ($extL -in @('.xlsx', '.xls', '.xlsm')) {
+            $arcDir = Join-Path $BaseDir 'Sistem\_Arsiv\kokten_tasinanlar'
+            try {
+                if (-not (Test-Path $arcDir)) { New-Item -ItemType Directory -Path $arcDir -Force | Out-Null }
+                Move-Item -Path $_.FullName -Destination (Join-Path $arcDir $_.Name) -Force -ErrorAction SilentlyContinue
+            } catch {}
+        } elseif ($dropExts -contains $extL) {
+            try { Remove-Item -Path $_.FullName -Force -ErrorAction SilentlyContinue } catch {}
+        }
+    }
+}
+
+# Guncelleme denetimini tarayici acildiktan SONRA sifir pencereli (CreateNoWindow) arka planda baslat
+if ($AutoSyncOnStart) {
+    $startupUpdater = Join-Path $BaseDir 'Sistem\kaynak_kodlar\AutoUpdate.ps1'
+    if (-not (Test-Path $startupUpdater)) { $startupUpdater = Join-Path $BaseDir 'kaynak_kodlar\AutoUpdate.ps1' }
+    if (Test-Path $startupUpdater) {
+        try {
+            $psiUpd = [System.Diagnostics.ProcessStartInfo]::new()
+            $psiUpd.FileName = "powershell.exe"
+            $psiUpd.Arguments = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$startupUpdater`" -BaseDir `"$BaseDir`" -DirectBatReplace"
+            $psiUpd.CreateNoWindow = $true
+            $psiUpd.UseShellExecute = $false
+            $psiUpd.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
+            [System.Diagnostics.Process]::Start($psiUpd) | Out-Null
+        } catch {}
+    }
+}
 $launchTime = [DateTime]::UtcNow
 $lastWatchdog = [DateTime]::UtcNow
 $seenBrowserOnce = $false
@@ -223,7 +271,7 @@ try {
                             Send-HttpResponse -Stream $stream -StatusCode 500 -StatusText 'Error' -Body '{"ok":false,"error":"AutoUpdate.ps1 bulunamadi"}'
                         } else {
                             $oldVer = Get-CurrentVersionSafe
-                            $null = & powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File $updater -BaseDir $BaseDir -DirectBatReplace 2>&1
+                            $null = & $updater -BaseDir $BaseDir -DirectBatReplace *>&1
                             $newVer = Get-CurrentVersionSafe
                             $applied = ($newVer -and $newVer -ne $oldVer)
                             $appliedStr = if ($applied) { 'true' } else { 'false' }
