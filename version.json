@@ -1,7 +1,7 @@
 {
   "appName": "Kurumsal Yönetim Sistemi",
-  "version": "1.5.16",
-  "releaseDate": "2026-12-09",
+  "version": "1.5.17",
+  "releaseDate": "2026-12-14",
   "title": "Tek Tıkla İndirmesiz Doğrudan Güncelleme & Otomatik Yeniden Başlatma",
   "author": "dgn • systems",
   "affectedModules": [
@@ -10,8 +10,8 @@
     "borc",
     "genel"
   ],
-  "ogrenciVersion": "1.5.16",
-  "ogrenciReleaseDate": "2026-12-09",
+  "ogrenciVersion": "1.5.17",
+  "ogrenciReleaseDate": "2026-12-14",
   "ogrenciDownloadUrl": "https://raw.githubusercontent.com/fatihhd4006-dd/kurumsal-yonetim-sistemi/main/ogrenci_takip_paneli.html",
   "ogrenciNotes": [
     "Tamamen çevrimdışı Kurum Kurtarma Anahtarı, Kurucu Acil Açma Sistemi (tek kullanımlık imzalı kod), SHA-256 şifre koruması ve 5 deneme kilidi eklendi.",

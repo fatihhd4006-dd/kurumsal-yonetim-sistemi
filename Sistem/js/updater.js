@@ -3,9 +3,9 @@
 // Canlı GitHub Manifest Denetimi • Doğrudan Klasör Kurulumu & Otomatik Yeniden Açılış
 // ============================================================================
 
-const APP_CURRENT_VERSION = "1.5.16";
-const APP_VERSION_DATE = "09.12.2026";
-const APP_VERSION_TITLE = "v1.5.16 (Tek Tıkla İndirmesiz Doğrudan Güncelleme & Otomatik Yeniden Başlatma)";
+const APP_CURRENT_VERSION = "1.5.17";
+const APP_VERSION_DATE = "14.12.2026";
+const APP_VERSION_TITLE = "v1.5.17 (Tek Tıkla İndirmesiz Doğrudan Güncelleme & Otomatik Yeniden Başlatma)";
 
 const GITHUB_OWNER = "fatihhd4006-dd";
 const GITHUB_REPO = "kurumsal-yonetim-sistemi";
@@ -15,8 +15,8 @@ const GITHUB_ZIP_FALLBACK_URL = `https://github.com/${GITHUB_OWNER}/${GITHUB_REP
 
 // Varsayılan Yerel Manifest Bilgileri
 const APP_DEFAULT_MANIFEST = {
-    version: "1.5.16",
-    releaseDate: "2026-12-09",
+    version: "1.5.17",
+    releaseDate: "2026-12-14",
     title: "Tek Tıkla İndirmesiz Doğrudan Güncelleme & Otomatik Yeniden Başlatma",
     notes: [
         "Uygulama içi yerel güncelleme köprüsü eklendi: ZIP indirmeden doğrudan klasöre kurup otomatik yeniden açar",
